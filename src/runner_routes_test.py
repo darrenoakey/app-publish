@@ -198,3 +198,12 @@ def test_metal_shaders_are_found_in_the_app_checkout(tmp_path):
     assert not rr.requirement_for(config, "gone").needs_metal_toolchain
     config["apps"]["koi"]["needs_metal_toolchain"] = False
     assert not rr.requirement_for(config, "koi").needs_metal_toolchain
+
+
+def test_readback_refuses_an_app_with_no_approved_storage(tmp_path):
+    errors = io.StringIO()
+    with redirect_stderr(errors):
+        code = rr.main(
+            ["readback", "--app", "nobody", "--run", "1", "--commit", "a" * 40, "--out", str(tmp_path / "x")]
+        )
+    assert code == 1 and "REFUSE nobody has no approved private draft release" in errors.getvalue()

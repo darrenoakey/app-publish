@@ -22,7 +22,7 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-from modules import route_probes, routes, toolchain_registry, workflow_lint
+from modules import handoff_readback, route_probes, routes, toolchain_registry, workflow_lint
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "local" / "config.toml"
@@ -188,6 +188,23 @@ def provenance_check(path: Path, app: str, config_path: Path = CONFIG_PATH) -> l
     return routes.provenance_reasons(read_info_plist(path), toolchain_registry.load(), requirement_for(config, app))
 
 
+def command_readback(args: argparse.Namespace) -> int:
+    """Print the unsigned .app a hosted run stored, once its origin and toolchain are both accepted."""
+    config = tomllib.loads(CONFIG_PATH.read_text()) if CONFIG_PATH.is_file() else {}
+    try:
+        app = handoff_readback.readback(config, args.app, args.run, args.commit, args.workflow, args.out)
+    except handoff_readback.Refused as error:
+        print(f"REFUSE {error}", file=sys.stderr)
+        return 1
+    reasons = provenance_check(app, args.app)
+    for reason in reasons:
+        print(f"REFUSE {reason}", file=sys.stderr)
+    if reasons:
+        return 1
+    print(app)
+    return 0
+
+
 def command_provenance(args: argparse.Namespace) -> int:
     reasons = provenance_check(Path(args.path), args.app)
     for reason in reasons:
@@ -231,9 +248,17 @@ def main(argv: list[str]) -> int:
     prov = sub.add_parser("provenance")
     prov.add_argument("--app", required=True)
     prov.add_argument("path")
+    back = sub.add_parser("readback", help="verify and unpack a hosted run's unsigned package; signs nothing")
+    back.add_argument("--app", required=True)
+    back.add_argument("--run", type=int, required=True)
+    back.add_argument("--commit", required=True)
+    back.add_argument("--workflow", default=".github/workflows/unsigned-release.yml")
+    back.add_argument("--out", type=Path, required=True, help="new directory for the package")
     refresh = sub.add_parser("refresh-registry")
     refresh.add_argument("--page", help="use a saved copy of Apple's releases page")
     args = parser.parse_args(argv)
+    if args.cmd == "readback":
+        return command_readback(args)
     if args.cmd == "provenance":
         return command_provenance(args)
     if args.cmd == "refresh-registry":

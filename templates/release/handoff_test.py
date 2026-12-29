@@ -105,7 +105,14 @@ def test_missing_setting_and_bad_command_are_refused(monkeypatch):
 def test_the_workflow_sets_every_required_value_and_is_opt_in():
     package = WORKFLOW.read_text().partition("\n  package:")[2]
     for name in set(re.findall(r"HANDOFF_[A-Z_]+", Path(handoff.__file__).read_text())):
-        assert re.search(rf"^      {name}: \$\{{\{{", package, re.M), name
-    assert "github.event_name == 'workflow_dispatch' && vars.HANDOFF_DRAFT_ID != ''" in package
-    steps = ("handoff.py preflight", "xcodebuild archive", "handoff.py package")
+        assert re.search(rf"^      {name}: \S", package, re.M), name
+    for condition in (
+        "github.event_name == 'workflow_dispatch'",
+        "inputs.mode == 'package'",
+        "github.event.repository.private",
+        "github.repository_id == '",
+        "vars.HANDOFF_DRAFT_ID != ''",
+    ):
+        assert condition in package.partition("runs-on")[0]
+    steps = ("handoff.py preflight", "xcodebuild archive", 'release/handoff.py" package')
     assert [package.index(step) for step in steps] == sorted(package.index(step) for step in steps)

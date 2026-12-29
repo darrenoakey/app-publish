@@ -77,13 +77,38 @@ probes artifact capacity before the release archive, keeps the unsigned product 
 day, and leaves signing to the signer route. `lint-workflows` reports each app's drift
 from that shape.
 
-`templates/workflows/iphone-build-test-private-handoff.yml` plus
-`templates/release/handoff.py` is the quota-independent variant: build and test run
-together with no artifacts, and the unsigned product is stored on the app's one
-verified private draft release by a scoped handoff step that checks repository
-identity, private visibility, draft ID and asset digest before and after storing. It
-never writes a public release, never uses a paid plan and never overwrites an asset.
-It is opt-in, not the default: the package job runs only on a manual dispatch in a
-repository whose owner has set the four `HANDOFF_*` variables, and `handoff.py
-preflight` refuses wrong storage before the archive starts. Such an app sets `private_draft_ready = true` in `local/config.toml` after a read-only
+`templates/workflows/iphone-build-test-private-handoff.yml` with the three scripts in
+`templates/release/` is the quota-independent variant. It uses no Actions artifacts.
+
+* `run_native.py` runs the app's own native tests on one simulator it creates and
+  deletes, and requires that exactly the expected number of tests ran and passed.
+* `handoff.py preflight` refuses wrong storage before the archive starts; `package`
+  stores the files and confirms each by size and sha256. It never writes a public
+  release and never overwrites an asset.
+* `record.py` writes the package and a manifest naming the commit, run and attempt.
+
+It is opt-in, not the default: storing needs a manual dispatch with `mode=package`, in
+the one private repository whose ID is written in the workflow, after its owner has set
+`HANDOFF_DRAFT_ID` and `HANDOFF_DRAFT_TAG`. `lint-workflows` checks that scope
+(`handoff-scope`). Such an app sets `private_draft_ready = true` only after a read-only
 check confirms its draft release accepts files.
+
+The signer takes a package with
+
+    ./run routes readback --app <app> --run <run id> --commit <full sha> --out <new directory>
+
+which signs nothing. It needs the app's approved storage in `local/config.toml`:
+
+```toml
+[apps.<app>.handoff]
+repository = "owner/name"
+repository_id = 1
+owner_id = 2
+draft_id = 3
+draft_tag = "unsigned-builds"
+bundle_id = "com.example.app"
+```
+
+It refuses unless the run is a successful first attempt of that workflow and commit, the
+run's own log names the exact assets still on the draft release, the downloaded bytes
+and manifest match, and the app's toolchain passes `provenance`.

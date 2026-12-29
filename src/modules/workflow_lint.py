@@ -10,6 +10,8 @@ Xcodes and SDKs) and the app's requirement, and returns plain findings:
   * an archive upload with no cheap artifact-capacity probe before the build, so a
     full account artifact quota is found only after the whole build;
   * a checkout in a job that was granted no ``contents`` permission;
+  * a private draft handoff that is not opt-in, checks its storage only after the
+    archive, grants write to another job, or still uses Actions artifacts;
   * App Store signing or upload on a hosted runner, instead of handing an unsigned
     product to the protected signer route.
 """
@@ -30,6 +32,13 @@ _UPLOAD = re.compile(r"uses:\s*actions/upload-artifact@")
 _PROBE_MARK = "artifact-capacity-probe"
 _BUILD = re.compile(
     r"xcodebuild\b[^\n]*\b(archive|build|build-for-testing|test)\b|fastlane\s+(ios\s+)?(build|archive|gym)\b|package\.py\s+archive"
+)
+_HANDOFF_STORE = re.compile(r"handoff\.py\"? package\b")
+_HANDOFF_CONDITIONS = (
+    "github.event_name == 'workflow_dispatch'",
+    "github.event.repository.private",
+    "github.repository_id == '",
+    "vars.HANDOFF_DRAFT_ID != ''",
 )
 _SIGNING = re.compile(
     r"upload_binary|altool|xcrun\s+notarytool|\bpilot\b|\bdeliver\b|APP_STORE_CONNECT_API_KEY|\.p12\b|import_certificate"
@@ -106,6 +115,7 @@ def lint(text: str, label_facts: dict[str, dict], requirement: routes_mod.Requir
                 f"signs or uploads to App Store Connect on hosted {hosted}; build unsigned there and sign on the protected signer",
             )
         )
+    findings.extend(_handoff_findings(text))
     for job in _jobs(text):
         if _CHECKOUT.search(job) and _NO_PERMISSIONS.search(text) and not _CONTENTS.search(job):
             findings.append(
@@ -117,6 +127,29 @@ def lint(text: str, label_facts: dict[str, dict], requirement: routes_mod.Requir
             )
         findings.extend(_artifact_findings(_steps(job)))
     return findings
+
+
+def _handoff_findings(text: str) -> list[Finding]:
+    jobs = _jobs(text)
+    storing = [job for job in jobs if _HANDOFF_STORE.search(job)]
+    if not storing:
+        return []
+    problems = []
+    if re.search(r"uses:\s*actions/(upload|download)-artifact@", text):
+        problems.append("the private draft path must not use Actions artifacts")
+    if any(re.search(r"^\s+contents:\s*write\b", job, re.M) for job in jobs if job not in storing):
+        problems.append("a job that stores nothing has contents: write")
+    if not _NO_PERMISSIONS.search(text):
+        problems.append("the workflow must start from `permissions: {}`")
+    for job in storing:
+        condition = job.partition("runs-on:")[0]
+        lacking = [part for part in _HANDOFF_CONDITIONS if part not in condition]
+        if lacking:
+            problems.append(f"the storing job's `if` lacks {lacking}")
+        check, build = job.find("handoff.py preflight"), _BUILD.search(job)
+        if check < 0 or (build and check > build.start()):
+            problems.append("storage is not checked before the archive")
+    return [Finding("handoff-scope", problem) for problem in problems]
 
 
 def _artifact_findings(steps: list[str]) -> list[Finding]:

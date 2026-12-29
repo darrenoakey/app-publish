@@ -84,3 +84,19 @@ jobs:
     assert [f.check for f in w.lint(text, LABELS, DUO)] == ["checkout-permission"]
     allowed = text.replace("    steps:", "    permissions:\n      contents: read\n    steps:")
     assert w.lint(allowed, LABELS, DUO) == []
+
+
+def test_private_handoff_must_stay_opt_in_scoped_and_artifact_free():
+    template = Path(__file__).resolve().parents[2] / "templates" / "workflows" / "iphone-build-test-private-handoff.yml"
+    text = template.read_text()
+    changes = {
+        "lacks": ("github.event.repository.private && ", ""),
+        "no permissions": ("permissions: {}", "permissions:\n  contents: read"),
+        "stores nothing has": ("contents: read ", "contents: write "),
+        "before the archive": ("handoff.py preflight", "handoff.py other"),
+        "must not use Actions artifacts": ("actions/checkout@v4", "actions/upload-artifact@v4"),
+    }
+    for expected, (old, new) in changes.items():
+        assert old in text
+        found = [f for f in w.lint(text.replace(old, new), LABELS, DUO) if f.check == "handoff-scope"]
+        assert found, expected
