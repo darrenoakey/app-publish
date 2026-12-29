@@ -27,6 +27,8 @@ workflow = ".github/workflows/appstore.yml"
 allowed_macos_builds = ["26B123"]
 exact_xcode_build = "27B52"
 needs_artifact_storage = false
+[apps.private]
+private_draft_ready = true
 """
 FACTS = [
     {
@@ -75,6 +77,7 @@ def test_load_config_and_requirements(tmp_path):
     assert golf.min_ios_sdk == "27.1" and golf.release_host_classes == ("ga",)
     cobble = rr.requirement_for(config, "cobble")
     assert cobble.allowed_macos_builds == ("26B123",) and not cobble.needs_artifact_storage
+    assert not golf.private_draft_ready and rr.requirement_for(config, "private").private_draft_ready is True
     with pytest.raises(SystemExit):
         rr.load_config(tmp_path / "absent.toml")
     empty = tmp_path / "empty.toml"

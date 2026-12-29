@@ -28,6 +28,10 @@ class Requirement:
     allowed_macos_builds: tuple[str, ...] = ()
     exact_xcode_build: str = ""
     needs_artifact_storage: bool = True
+    # True only when a read-only check confirmed this app's sanctioned private draft
+    # release accepts its handoff files, so a full Actions artifact quota is not a
+    # blocker for the hosted release handoff.
+    private_draft_ready: bool = False
 
 
 @dataclass
@@ -121,8 +125,11 @@ def evaluate(facts: dict, requirement: Requirement, registry: dict, stage: str) 
         verdict.xcode = candidates[0]
     else:
         verdict.reasons.extend(xcode_reasons or ["no Xcode installed on this route"])
-    if stage == RELEASE_BUILD and requirement.needs_artifact_storage and facts.get("artifact_storage_blocked"):
-        verdict.reasons.append(facts["artifact_storage_blocked"])
+    if stage == RELEASE_BUILD and facts.get("artifact_storage_blocked"):
+        # A full Actions artifact quota blocks the default hosted handoff, but not an
+        # app whose verified private draft release takes the unsigned product instead.
+        if requirement.needs_artifact_storage and not requirement.private_draft_ready:
+            verdict.reasons.append(facts["artifact_storage_blocked"])
     verdict.eligible = not verdict.reasons
     return verdict
 

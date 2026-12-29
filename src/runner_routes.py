@@ -47,6 +47,7 @@ def requirement_for(config: dict, app: str) -> routes.Requirement:
         allowed_macos_builds=tuple(spec.get("allowed_macos_builds", [])),
         exact_xcode_build=str(spec.get("exact_xcode_build", "")),
         needs_artifact_storage=bool(spec.get("needs_artifact_storage", True)),
+        private_draft_ready=bool(spec.get("private_draft_ready", False)),
     )
 
 

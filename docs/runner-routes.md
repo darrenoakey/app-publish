@@ -7,7 +7,7 @@ can. It never installs, upgrades, signs, uploads or starts a simulator.
 | Stage | Needs |
 |---|---|
 | `build_test` | reachable host; an Apple-published Xcode that runs on that CPU and macOS and ships the app's minimum iOS SDK |
-| `release_build` | the above, plus a GA Xcode, a host macOS in the app's accepted classes (default `ga`, or the app's pinned build list), and for hosted routes working Actions artifact storage to hand the product to the signer |
+| `release_build` | the above, plus a GA Xcode, a host macOS in the app's accepted classes (default `ga`, or the app's pinned build list), and for hosted routes a working handoff to the signer: Actions artifact storage, or a verified private draft release (`private_draft_ready = true`) when artifact storage is full |
 | `sign` | only routes configured `signer = true`; ready when `rcodesign` and the encrypted distribution identity are present (same checks as `run health`, no Apple call) |
 
 Commands (from this repo):
@@ -66,6 +66,7 @@ repo = "/path/to/checkout"
 workflow = ".github/workflows/package.yml"
 allowed_macos_builds = ["26B123", "26B131"]     # an app's own intentional pin is honoured, never widened
 exact_xcode_build = "27B52"
+private_draft_ready = true                      # read-only verified private draft release handoff; never assumed
 ```
 
 ## Workflow shape

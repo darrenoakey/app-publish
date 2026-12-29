@@ -81,6 +81,11 @@ def test_artifact_storage_blocks_only_release_handoff():
     assert not verdict.eligible and "artifact storage quota hit" in verdict.reasons
     local = r.Requirement(app="golf", min_ios_sdk="27.1", needs_artifact_storage=False)
     assert r.evaluate(blocked, local, REGISTRY, r.RELEASE_BUILD).eligible
+    # A verified private draft release carries the product when artifact storage is full.
+    private = r.Requirement(app="golf", min_ios_sdk="27.1", private_draft_ready=True)
+    assert r.evaluate(blocked, private, REGISTRY, r.RELEASE_BUILD).eligible
+    unverified = r.Requirement(app="golf", min_ios_sdk="27.1")
+    assert not r.evaluate(blocked, unverified, REGISTRY, r.RELEASE_BUILD).eligible
 
 
 def test_sdk_too_old_and_not_runnable_reasons():
