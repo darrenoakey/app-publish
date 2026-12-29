@@ -60,3 +60,27 @@ def test_missing_and_unknown_labels_and_removed_xcode():
 def test_shared_template_is_clean():
     template = Path(__file__).resolve().parents[2] / "templates" / "workflows" / "iphone-build-test-package.yml"
     assert w.lint(template.read_text(), LABELS, DUO) == []
+
+
+def test_private_handoff_template_is_clean():
+    template = Path(__file__).resolve().parents[2] / "templates" / "workflows" / "iphone-build-test-private-handoff.yml"
+    assert w.lint(template.read_text(), LABELS, DUO) == []
+
+
+def test_label_with_a_trailing_comment_is_still_checked():
+    text = "jobs:\n  a:\n    runs-on: macos-99   # pinned\n    steps:\n      - run: true\n"
+    assert [f.check for f in w.lint("\n" + text, LABELS, DUO)] == ["runs-on"]
+
+
+def test_checkout_without_contents_permission_is_drift():
+    text = """
+permissions: {}
+jobs:
+  a:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+"""
+    assert [f.check for f in w.lint(text, LABELS, DUO)] == ["checkout-permission"]
+    allowed = text.replace("    steps:", "    permissions:\n      contents: read\n    steps:")
+    assert w.lint(allowed, LABELS, DUO) == []

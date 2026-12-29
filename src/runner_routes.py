@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import plistlib
+import subprocess
 import sys
 import tomllib
 import zipfile
@@ -37,6 +38,16 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
     return config
 
 
+def has_metal_shaders(repo: str) -> bool:
+    """Does the app's checkout track .metal sources (so its build needs the Metal Toolchain)?"""
+    if not repo or not Path(repo).is_dir():
+        return False
+    listed = subprocess.run(
+        ["git", "-C", repo, "ls-files", "*.metal"], capture_output=True, text=True, timeout=30, check=False
+    )
+    return bool(listed.stdout.strip())
+
+
 def requirement_for(config: dict, app: str) -> routes.Requirement:
     defaults = config.get("app_defaults", {})
     spec = {**defaults, **config.get("apps", {}).get(app, {})}
@@ -48,6 +59,7 @@ def requirement_for(config: dict, app: str) -> routes.Requirement:
         exact_xcode_build=str(spec.get("exact_xcode_build", "")),
         needs_artifact_storage=bool(spec.get("needs_artifact_storage", True)),
         private_draft_ready=bool(spec.get("private_draft_ready", False)),
+        needs_metal_toolchain=bool(spec.get("needs_metal_toolchain", has_metal_shaders(str(spec.get("repo", ""))))),
     )
 
 

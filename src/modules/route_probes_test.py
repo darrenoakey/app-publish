@@ -5,8 +5,8 @@ from modules import route_probes as p
 ARM_PROBE = """arch=arm64
 macos_build=26C60
 macos_version=27.3
-xcode=/Applications/Xcode.app|27.3|27C47|26.6|arm64|27.3|27.3|yes
-xcode=/Applications/Xcode_28.app|28.0|28A1|28.1|arm64|28.0|28.0|yes
+xcode=/Applications/Xcode.app|27.3|27C47|26.6|arm64|27.3|27.3|yes|no
+xcode=/Applications/Xcode_28.app|28.0|28A1|28.1|arm64|28.0|28.0|yes|yes
 xcode=/Applications/Xcode_broken.app|27.2|27B52|26.6|arm64|27.2|27.2|no
 """
 INTEL_PROBE = """arch=x86_64
@@ -102,3 +102,8 @@ def test_hosted_blockers_newest_evidence_wins():
 
 def test_now_is_utc_iso():
     assert p.now().endswith("+00:00")
+
+
+def test_host_probe_reads_the_metal_toolchain_and_leaves_unknown_unknown():
+    facts = p.parse_host_probe(ARM_PROBE, "main")
+    assert [x["metal_toolchain"] for x in facts["xcodes"]] == [False, True, None]

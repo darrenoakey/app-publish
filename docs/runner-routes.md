@@ -31,8 +31,9 @@ Commands (from this repo):
   final release under the RC build. A release build numbered above a GA build of the
   same train (for example `25G342` after `25G83`) is a post-GA update and counts as GA.
   Anything else is `unreviewed`. Refresh it whenever Apple publishes a release.
-* Hosts: a read-only shell probe (`sw_vers`, Xcode bundle plists, binary architectures)
-  run locally or over key-only SSH.
+* Hosts: a read-only shell probe (`sw_vers`, Xcode bundle plists, binary architectures,
+  whether `metal` runs) run locally or over key-only SSH. An app that tracks `.metal`
+  files needs a route with a proven Metal Toolchain, which Xcode does not include.
 * GitHub-hosted labels: the `actions/runner-images` readme for the label (its real
   Xcodes and the SDK each ships), and the annotations of recent real jobs in the
   `[evidence]` repos. Billing, capacity and artifact-storage failures stay current until
@@ -75,3 +76,14 @@ private_draft_ready = true                      # read-only verified private dra
 probes artifact capacity before the release archive, keeps the unsigned product for one
 day, and leaves signing to the signer route. `lint-workflows` reports each app's drift
 from that shape.
+
+`templates/workflows/iphone-build-test-private-handoff.yml` plus
+`templates/release/handoff.py` is the quota-independent variant: build and test run
+together with no artifacts, and the unsigned product is stored on the app's one
+verified private draft release by a scoped handoff step that checks repository
+identity, private visibility, draft ID and asset digest before and after storing. It
+never writes a public release, never uses a paid plan and never overwrites an asset.
+It is opt-in, not the default: the package job runs only on a manual dispatch in a
+repository whose owner has set the four `HANDOFF_*` variables, and `handoff.py
+preflight` refuses wrong storage before the archive starts. Such an app sets `private_draft_ready = true` in `local/config.toml` after a read-only
+check confirms its draft release accepts files.

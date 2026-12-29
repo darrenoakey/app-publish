@@ -1,0 +1,88 @@
+# Shared quota-independent handoff shape for an iPhone app's GitHub workflow.
+#
+#   build-test  portable: build + unit/UI tests in ONE job, uploads nothing, so it
+#               never depends on Actions artifact storage.
+#   package     unsigned release product stored on the app's one private draft
+#               release by a scoped handoff step (never a public release, never a
+#               paid plan). Only the handoff step receives a write token; the job
+#               context is checked before every store and every uploaded file is
+#               confirmed by size and sha256. No Actions artifact is used, so a full
+#               account artifact quota cannot block the build.
+#   OPT-IN: the package job runs only on a manual dispatch, and only in a repository
+#   whose owner has set the HANDOFF_* repository variables. Copying this file does
+#   not authorise writes to a release. Set, in the app repository's variables:
+#     HANDOFF_REPO_ID, HANDOFF_OWNER_ID   numeric IDs the job must be running in
+#     HANDOFF_DRAFT_ID, HANDOFF_DRAFT_TAG the one private draft release to write to
+#
+#   Signing and App Store upload never run here: `app-publish` on the signer route
+#   downloads the product after `./run routes provenance` accepts it.
+#
+# Before pushing, run `./run routes probe --app <app>` in app-publish: it names the
+# eligible route per stage, or the exact reason none is eligible.
+name: iPhone build, test and private handoff
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  build-test:
+    runs-on: xcode-27          # must match an eligible route from `./run routes probe`
+    permissions:
+      contents: read           # a private repository cannot be checked out without it
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select the pinned GA Xcode and print host provenance
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphoneos|iphonesimulator'
+      - name: Build and test (no artifacts)
+        run: |
+          set -euo pipefail
+          xcodebuild test -scheme "$SCHEME" -destination "platform=iOS Simulator,name=iPhone 17" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+        env:
+          SCHEME: App
+  package:
+    needs: build-test
+    if: github.event_name == 'workflow_dispatch' && vars.HANDOFF_DRAFT_ID != ''
+    runs-on: xcode-27
+    permissions:
+      contents: write          # only the handoff.py steps receive the token
+    timeout-minutes: 45
+    env:
+      HANDOFF_REPOSITORY: ${{ github.repository }}
+      HANDOFF_REPO_ID: ${{ vars.HANDOFF_REPO_ID }}
+      HANDOFF_OWNER_ID: ${{ vars.HANDOFF_OWNER_ID }}
+      HANDOFF_DRAFT_ID: ${{ vars.HANDOFF_DRAFT_ID }}
+      HANDOFF_DRAFT_TAG: ${{ vars.HANDOFF_DRAFT_TAG }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the private draft release before building
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/release/handoff.py preflight App.xcarchive.zip
+      - name: Select the pinned GA Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+      - name: Archive unsigned
+        run: |
+          set -euo pipefail
+          xcodebuild archive -scheme "$SCHEME" -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+          ditto -c -k --keepParent "$RUNNER_TEMP/App.xcarchive" "$RUNNER_TEMP/App.xcarchive.zip"
+        env:
+          SCHEME: App
+      - name: Store the unsigned product on the app's private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B .github/release/handoff.py package "$RUNNER_TEMP/App.xcarchive.zip"

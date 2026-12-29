@@ -30,7 +30,8 @@ for x in /Applications/Xcode*.app; do
   s=$($pb -c 'Print :Version' "$x/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/SDKSettings.plist" 2>/dev/null)
   t=$($pb -c 'Print :Version' "$x/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/SDKSettings.plist" 2>/dev/null)
   c=no; [ -x "$x/Contents/Developer/usr/bin/xcodebuild" ] && c=yes
-  echo "xcode=$x|$v|$b|$m|$a|$s|$t|$c"
+  g=no; [ $c = yes ] && DEVELOPER_DIR="$x/Contents/Developer" xcrun metal --version >/dev/null 2>&1 && g=yes
+  echo "xcode=$x|$v|$b|$m|$a|$s|$t|$c|$g"
 done
 """
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=yes"]
@@ -49,7 +50,7 @@ def parse_host_probe(text: str, route: str) -> dict:
         if key in ("arch", "macos_build", "macos_version"):
             facts[key] = value.strip()
         elif key == "xcode":
-            path, version, build, minimum, archs, sdk, sim_sdk, has_cli = (value.split("|") + [""] * 8)[:8]
+            path, version, build, minimum, archs, sdk, sim_sdk, has_cli, metal = (value.split("|") + [""] * 9)[:9]
             facts["xcodes"].append(
                 {
                     "path": path,
@@ -60,6 +61,7 @@ def parse_host_probe(text: str, route: str) -> dict:
                     "iphoneos_sdk": sdk,
                     "iphonesimulator_sdk": sim_sdk,
                     "has_xcodebuild": has_cli == "yes",
+                    "metal_toolchain": {"yes": True, "no": False}.get(metal),
                 }
             )
     if not facts.get("macos_build"):

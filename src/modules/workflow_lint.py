@@ -9,6 +9,7 @@ Xcodes and SDKs) and the app's requirement, and returns plain findings:
   * ``actions/upload-artifact`` without ``retention-days`` (unbounded storage use);
   * an archive upload with no cheap artifact-capacity probe before the build, so a
     full account artifact quota is found only after the whole build;
+  * a checkout in a job that was granted no ``contents`` permission;
   * App Store signing or upload on a hosted runner, instead of handing an unsigned
     product to the protected signer route.
 """
@@ -20,7 +21,10 @@ from dataclasses import dataclass
 
 from modules import routes as routes_mod
 
-_RUNS_ON = re.compile(r"^\s*runs-on:\s*\[?\s*([^\]\n#]+?)\s*\]?\s*$", re.M)
+_RUNS_ON = re.compile(r"^\s*runs-on:\s*\[?\s*([^\]\n#]+?)\s*\]?\s*(?:#.*)?$", re.M)
+_CHECKOUT = re.compile(r"uses:\s*actions/checkout@")
+_NO_PERMISSIONS = re.compile(r"^permissions:\s*\{\s*\}", re.M)
+_CONTENTS = re.compile(r"^\s+contents:\s*(read|write)\b", re.M)
 _XCODE_PATH = re.compile(r"/Applications/(Xcode[^\s\"'/]*\.app)")
 _UPLOAD = re.compile(r"uses:\s*actions/upload-artifact@")
 _PROBE_MARK = "artifact-capacity-probe"
@@ -103,6 +107,14 @@ def lint(text: str, label_facts: dict[str, dict], requirement: routes_mod.Requir
             )
         )
     for job in _jobs(text):
+        if _CHECKOUT.search(job) and _NO_PERMISSIONS.search(text) and not _CONTENTS.search(job):
+            findings.append(
+                Finding(
+                    "checkout-permission",
+                    "the workflow grants no permissions and this job checks out without contents: read; "
+                    "a private repository's checkout fails",
+                )
+            )
         findings.extend(_artifact_findings(_steps(job)))
     return findings
 

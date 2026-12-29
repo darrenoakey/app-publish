@@ -160,3 +160,16 @@ def test_version_tuple_handles_suffixes():
     assert r.version_tuple("27.0.1") == (27, 0, 1)
     assert r.version_tuple("x") == (0,)
     assert t.GA == "ga"
+
+
+def test_metal_app_needs_a_proven_metal_toolchain():
+    metal = r.Requirement(app="koi", min_ios_sdk="18.0", needs_metal_toolchain=True)
+
+    def verdict(state, requirement=metal):
+        facts = dict(MAIN, xcodes=[dict(xcode("27.3", "27C47", "27.3"), metal_toolchain=state)])
+        return r.evaluate(facts, requirement, REGISTRY, r.BUILD_TEST)
+
+    assert verdict(True).eligible
+    assert "has no Metal Toolchain" in verdict(False).reasons[0]
+    assert "nothing here proves the Metal Toolchain" in verdict(None).reasons[0]
+    assert verdict(False, DUO).eligible

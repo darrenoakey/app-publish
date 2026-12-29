@@ -32,6 +32,9 @@ class Requirement:
     # release accepts its handoff files, so a full Actions artifact quota is not a
     # blocker for the hosted release handoff.
     private_draft_ready: bool = False
+    # True for an app with .metal shaders: Xcode ships without the Metal Toolchain, so
+    # an otherwise suitable Xcode fails that app's build minutes in.
+    needs_metal_toolchain: bool = False
 
 
 @dataclass
@@ -67,6 +70,15 @@ def _xcode_candidates(
             continue
         if requirement.exact_xcode_build and xcode.get("build") != requirement.exact_xcode_build:
             reasons.append(f"{label} is not the app's pinned Xcode build {requirement.exact_xcode_build}")
+            continue
+        if requirement.needs_metal_toolchain and xcode.get("metal_toolchain") is False:
+            reasons.append(
+                f"{label} has no Metal Toolchain and the app compiles .metal shaders; "
+                "`xcodebuild -downloadComponent MetalToolchain` adds it"
+            )
+            continue
+        if requirement.needs_metal_toolchain and xcode.get("metal_toolchain") is None:
+            reasons.append(f"{label}: nothing here proves the Metal Toolchain the app's .metal shaders need")
             continue
         entry = registry_mod.classify(registry, "Xcode", xcode.get("build"))
         if stage == RELEASE_BUILD and entry["class"] != registry_mod.GA:

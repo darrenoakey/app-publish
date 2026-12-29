@@ -2,6 +2,7 @@ import argparse
 import io
 import json
 import plistlib
+import subprocess
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -185,3 +186,15 @@ def test_refresh_from_saved_page_and_cli_parsing(tmp_path, monkeypatch):
     monkeypatch.setattr(rr.toolchain_registry.load, "__defaults__", (target,))
     with redirect_stdout(io.StringIO()):
         assert rr.main(["provenance", "--app", "golf", str(ipa(tmp_path, good))]) == 0
+
+
+def test_metal_shaders_are_found_in_the_app_checkout(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    config = {"apps": {"koi": {"repo": str(tmp_path)}, "gone": {"repo": str(tmp_path / "missing")}}}
+    assert not rr.requirement_for(config, "koi").needs_metal_toolchain
+    (tmp_path / "Water.metal").write_text("// shader\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "Water.metal"], check=True)
+    assert rr.requirement_for(config, "koi").needs_metal_toolchain
+    assert not rr.requirement_for(config, "gone").needs_metal_toolchain
+    config["apps"]["koi"]["needs_metal_toolchain"] = False
+    assert not rr.requirement_for(config, "koi").needs_metal_toolchain
