@@ -949,10 +949,22 @@ def discover_ipa(project_path: Path, state: ProjectState) -> Path | None:
     return ipa
 
 
+def release_provenance_ok(ipa_path: Path, app: str) -> bool:
+    """Refuse an upload whose own Info.plist stamps are not release-eligible (GA Xcode, accepted host, SDK)."""
+    from runner_routes import provenance_check
+
+    reasons = provenance_check(ipa_path, app)
+    for reason in reasons:
+        print_error(f"Release provenance: {reason}")
+    return not reasons
+
+
 def run(project_path: Path, state: ProjectState) -> bool:
     ipa_path = discover_ipa(project_path, state)
     if not ipa_path:
         print_error("No IPA file found. Run build step first.")
+        return False
+    if not release_provenance_ok(ipa_path, project_path.name):
         return False
     if not upload_ipa_altool(ipa_path):
         return False

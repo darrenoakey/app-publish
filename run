@@ -8,8 +8,26 @@ from pathlib import Path
 
 _ROOT = Path(__file__).parent.resolve()
 _VENV = _ROOT / ".venv"
-_PINNED_MINOR = "3.14"
+# 3.13: Homebrew dropped python@3.14 and arbiter-client (via daz-agent-sdk) needs < 3.15.
+_PINNED_MINOR = "3.13"
 _STAMP = _VENV / ".requirements.sha256"
+
+
+# ##################################################################
+# pinned python
+# the pinned interpreter from PATH, Homebrew, or an already-installed uv python (never downloads)
+def _pinned_python() -> str:
+    for candidate in (shutil.which(f"python{_PINNED_MINOR}"), f"/opt/homebrew/bin/python{_PINNED_MINOR}"):
+        if candidate and os.path.exists(candidate):
+            return candidate
+    uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+    if os.path.exists(uv):
+        found = subprocess.run(
+            [uv, "python", "find", "--no-python-downloads", _PINNED_MINOR], capture_output=True, text=True
+        )
+        if found.returncode == 0 and os.path.exists(found.stdout.strip()):
+            return found.stdout.strip()
+    return ""
 
 
 # ##################################################################
@@ -22,8 +40,8 @@ def _bootstrap_venv() -> None:
         return
     want = hashlib.sha256((_ROOT / "requirements.txt").read_bytes() + _PINNED_MINOR.encode()).hexdigest()
     if not venv_python.exists() or not _STAMP.exists() or _STAMP.read_text().strip() != want:
-        base = shutil.which(f"python{_PINNED_MINOR}") or f"/opt/homebrew/bin/python{_PINNED_MINOR}"
-        if not os.path.exists(base):
+        base = _pinned_python()
+        if not base:
             sys.exit(f"ERROR: python{_PINNED_MINOR} is required to build the app-publish venv")
         print(f"app-publish: syncing venv with python{_PINNED_MINOR}...", file=sys.stderr)
         try:
@@ -189,6 +207,13 @@ def command_lint(args: argparse.Namespace) -> int:
 
 
 # ##################################################################
+# command routes
+# shared route readiness, workflow drift and release provenance
+def command_routes(args: argparse.Namespace) -> int:
+    return run_command([sys.executable, str(SCRIPT_DIR / "src" / "runner_routes.py"), *args.routes_args])
+
+
+# ##################################################################
 # command check
 # run full test suite and quality gates
 def command_check(args: argparse.Namespace) -> int:
@@ -281,6 +306,11 @@ def main(argv: list[str]) -> int:
     # lint
     p_lint = sub.add_parser("lint", help="Run linter")
     p_lint.set_defaults(func=command_lint)
+
+    # routes
+    p_routes = sub.add_parser("routes", help="Shared iPhone build/test, release and signing route readiness")
+    p_routes.add_argument("routes_args", nargs=argparse.REMAINDER)
+    p_routes.set_defaults(func=command_routes)
 
     # check
     p_check = sub.add_parser("check", help="Run full test suite and gates (dazpycheck)")

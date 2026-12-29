@@ -1,0 +1,416 @@
+{
+ "Xcode": {
+  "17F109": {
+   "class": "rc",
+   "date": "June 8, 2026",
+   "title": "Xcode 26.6 RC (17F109)",
+   "url": "https://developer.apple.com/news/releases/release-20260608h/",
+   "version": "26.6"
+  },
+  "17F113": {
+   "class": "ga",
+   "date": "June 25, 2026",
+   "title": "Xcode 26.6 (17F113)",
+   "url": "https://developer.apple.com/news/releases/release-20260625a/",
+   "version": "26.6"
+  },
+  "17F42": {
+   "class": "ga",
+   "date": "May 11, 2026",
+   "title": "Xcode 26.5 (17F42)",
+   "url": "https://developer.apple.com/news/releases/release-20260511n/",
+   "version": "26.5"
+  },
+  "27A266a": {
+   "class": "ga",
+   "date": "September 14, 2026",
+   "title": "Xcode 27 (27A266a)",
+   "url": "https://developer.apple.com/news/releases/release-20260914h/",
+   "version": "27"
+  },
+  "27A5194q": {
+   "class": "beta",
+   "date": "June 8, 2026",
+   "title": "Xcode 27 beta (27A5194q)",
+   "url": "https://developer.apple.com/news/releases/release-20260608a/",
+   "version": "27"
+  },
+  "27A5209h": {
+   "class": "beta",
+   "date": "June 22, 2026",
+   "title": "Xcode 27 beta 2 (27A5209h)",
+   "url": "https://developer.apple.com/news/releases/release-20260622f/",
+   "version": "27"
+  },
+  "27A5218g": {
+   "class": "beta",
+   "date": "July 6, 2026",
+   "title": "Xcode 27 beta 3 (27A5218g)",
+   "url": "https://developer.apple.com/news/releases/release-20260706m/",
+   "version": "27"
+  },
+  "27A5228h": {
+   "class": "beta",
+   "date": "July 20, 2026",
+   "title": "Xcode 27 beta 4 (27A5228h)",
+   "url": "https://developer.apple.com/news/releases/release-20260720m/",
+   "version": "27"
+  },
+  "27A5237l": {
+   "class": "beta",
+   "date": "August 10, 2026",
+   "title": "Xcode 27 beta 5 (27A5237l)",
+   "url": "https://developer.apple.com/news/releases/release-20260810l/",
+   "version": "27"
+  },
+  "27A5252f": {
+   "class": "beta",
+   "date": "August 24, 2026",
+   "title": "Xcode 27 beta 6 (27A5252f)",
+   "url": "https://developer.apple.com/news/releases/release-20260824g/",
+   "version": "27"
+  },
+  "27A9269": {
+   "class": "beta",
+   "date": "September 18, 2026",
+   "title": "Xcode 27.1 beta (27A9269)",
+   "url": "https://developer.apple.com/news/releases/release-20260918a/",
+   "version": "27.1"
+  },
+  "27A9275": {
+   "class": "ga",
+   "date": "October 15, 2026",
+   "title": "Xcode 27.1 (27A9275)",
+   "url": "https://developer.apple.com/news/releases/release-20261015a/",
+   "version": "27.1"
+  },
+  "27B48": {
+   "class": "rc",
+   "date": "October 19, 2026",
+   "title": "Xcode 27.2 RC (27B48)",
+   "url": "https://developer.apple.com/news/releases/release-20261019g/",
+   "version": "27.2"
+  },
+  "27B5019j": {
+   "class": "beta",
+   "date": "September 16, 2026",
+   "title": "Xcode 27.2 beta (27B5019j)",
+   "url": "https://developer.apple.com/news/releases/release-20260916g/",
+   "version": "27.2"
+  },
+  "27B5028f": {
+   "class": "beta",
+   "date": "September 28, 2026",
+   "title": "Xcode 27.2 beta 2 (27B5028f)",
+   "url": "https://developer.apple.com/news/releases/release-20260928g/",
+   "version": "27.2"
+  },
+  "27B5038j": {
+   "class": "beta",
+   "date": "October 14, 2026",
+   "title": "Xcode 27.2 beta 3 (27B5038j)",
+   "url": "https://developer.apple.com/news/releases/release-20261014b/",
+   "version": "27.2"
+  },
+  "27B52": {
+   "class": "ga",
+   "date": "October 29, 2026",
+   "title": "Xcode 27.2 (27B52)",
+   "url": "https://developer.apple.com/news/releases/release-20261029a/",
+   "version": "27.2"
+  },
+  "27C47": {
+   "class": "ga",
+   "date": "December 14, 2026",
+   "title": "Xcode 27.3 (27C47)",
+   "url": "https://developer.apple.com/news/releases/release-20261214h/",
+   "version": "27.3"
+  },
+  "27C5020n": {
+   "class": "beta",
+   "date": "November 3, 2026",
+   "title": "Xcode 27.3 beta (27C5020n)",
+   "url": "https://developer.apple.com/news/releases/release-20261103g/",
+   "version": "27.3"
+  },
+  "27C5035i": {
+   "class": "beta",
+   "date": "November 16, 2026",
+   "title": "Xcode 27.3 beta 2 (27C5035i)",
+   "url": "https://developer.apple.com/news/releases/release-20261116g/",
+   "version": "27.3"
+  }
+ },
+ "fetched_at": "2026-12-29T21:00:25+00:00",
+ "macOS": {
+  "25F71": {
+   "class": "ga",
+   "date": "May 11, 2026",
+   "title": "macOS 26.5 (25F71)",
+   "url": "https://developer.apple.com/news/releases/release-20260511c/",
+   "version": "26.5"
+  },
+  "25F80": {
+   "class": "ga",
+   "date": "June 1, 2026",
+   "title": "macOS 26.5.1 (25F80)",
+   "url": "https://developer.apple.com/news/releases/release-20260601b/",
+   "version": "26.5.1"
+  },
+  "25F84": {
+   "class": "ga",
+   "date": "June 29, 2026",
+   "title": "macOS 26.5.2 (25F84)",
+   "url": "https://developer.apple.com/news/releases/release-20260629c/",
+   "version": "26.5.2"
+  },
+  "25G5028f": {
+   "class": "beta",
+   "date": "May 26, 2026",
+   "title": "macOS 26.6 beta (25G5028f)",
+   "url": "https://developer.apple.com/news/releases/release-20260526c/",
+   "version": "26.6"
+  },
+  "25G5043d": {
+   "class": "beta",
+   "date": "June 15, 2026",
+   "title": "macOS 26.6 beta 2 (25G5043d)",
+   "url": "https://developer.apple.com/news/releases/release-20260615c/",
+   "version": "26.6"
+  },
+  "25G5052e": {
+   "class": "beta",
+   "date": "June 29, 2026",
+   "title": "macOS 26.6 beta 3 (25G5052e)",
+   "url": "https://developer.apple.com/news/releases/release-20260629f/",
+   "version": "26.6"
+  },
+  "25G5057c": {
+   "class": "beta",
+   "date": "July 6, 2026",
+   "title": "macOS 26.6 beta 4 (25G5057c)",
+   "url": "https://developer.apple.com/news/releases/release-20260706c/",
+   "version": "26.6"
+  },
+  "25G5065a": {
+   "class": "beta",
+   "date": "July 13, 2026",
+   "title": "macOS 26.6 beta 5 (25G5065a)",
+   "url": "https://developer.apple.com/news/releases/release-20260713c/",
+   "version": "26.6"
+  },
+  "25G70": {
+   "class": "rc",
+   "date": "July 20, 2026",
+   "title": "macOS 26.6 RC (25G70)",
+   "url": "https://developer.apple.com/news/releases/release-20260720c/",
+   "version": "26.6"
+  },
+  "25G72": {
+   "class": "ga",
+   "date": "July 27, 2026",
+   "title": "macOS 26.6 (25G72)",
+   "url": "https://developer.apple.com/news/releases/release-20260727c/",
+   "version": "26.6"
+  },
+  "25G82": {
+   "class": "ga",
+   "date": "August 10, 2026",
+   "title": "macOS 26.6.2 (25G82)",
+   "url": "https://developer.apple.com/news/releases/release-20260810c/",
+   "version": "26.6.2"
+  },
+  "25G83": {
+   "class": "ga",
+   "date": "August 17, 2026",
+   "title": "macOS 26.6.2 (25G83)",
+   "url": "https://developer.apple.com/news/releases/release-20260817j/",
+   "version": "26.6.2"
+  },
+  "26A428": {
+   "class": "ga",
+   "date": "September 14, 2026",
+   "title": "macOS 27.0 (26A428)",
+   "url": "https://developer.apple.com/news/releases/release-20260914c/",
+   "version": "27.0"
+  },
+  "26A434": {
+   "class": "ga",
+   "date": "September 28, 2026",
+   "title": "macOS 27.0.1 (26A434)",
+   "url": "https://developer.apple.com/news/releases/release-20260928c/",
+   "version": "27.0.1"
+  },
+  "26A5353q": {
+   "class": "beta",
+   "date": "June 8, 2026",
+   "title": "macOS 27.0 beta (26A5353q)",
+   "url": "https://developer.apple.com/news/releases/release-20260608d/",
+   "version": "27.0"
+  },
+  "26A5368g": {
+   "class": "beta",
+   "date": "June 22, 2026",
+   "title": "macOS 27.0 beta 2 (26A5368g)",
+   "url": "https://developer.apple.com/news/releases/release-20260622c/",
+   "version": "27.0"
+  },
+  "26A5378j": {
+   "class": "beta",
+   "date": "July 6, 2026",
+   "title": "macOS 27.0 beta 3 (26A5378j)",
+   "url": "https://developer.apple.com/news/releases/release-20260706i/",
+   "version": "27.0"
+  },
+  "26A5378n": {
+   "class": "beta",
+   "date": "July 13, 2026",
+   "title": "macOS 27.0 beta 3 v.2 (26A5378n)",
+   "url": "https://developer.apple.com/news/releases/release-20260713h/",
+   "version": "27.0"
+  },
+  "26A5388g": {
+   "class": "beta",
+   "date": "July 20, 2026",
+   "title": "macOS 27.0 beta 4 (26A5388g)",
+   "url": "https://developer.apple.com/news/releases/release-20260720i/",
+   "version": "27.0"
+  },
+  "26A5406e": {
+   "class": "beta",
+   "date": "August 10, 2026",
+   "title": "macOS 27.0 beta 5 (26A5406e)",
+   "url": "https://developer.apple.com/news/releases/release-20260810h/",
+   "version": "27.0"
+  },
+  "26A5416b": {
+   "class": "beta",
+   "date": "August 17, 2026",
+   "title": "macOS 27.0 beta 6 (26A5416b)",
+   "url": "https://developer.apple.com/news/releases/release-20260817c/",
+   "version": "27.0"
+  },
+  "26A5421a": {
+   "class": "beta",
+   "date": "August 24, 2026",
+   "title": "macOS 27.0 beta 7 (26A5421a)",
+   "url": "https://developer.apple.com/news/releases/release-20260824c/",
+   "version": "27.0"
+  },
+  "26A5425a": {
+   "class": "beta",
+   "date": "August 31, 2026",
+   "title": "macOS 27.0 beta 8 (26A5425a)",
+   "url": "https://developer.apple.com/news/releases/release-20260831c/",
+   "version": "27.0"
+  },
+  "26B118": {
+   "class": "rc",
+   "date": "October 19, 2026",
+   "title": "macOS 27.2 RC (26B118)",
+   "url": "https://developer.apple.com/news/releases/release-20261019c/",
+   "version": "27.2"
+  },
+  "26B123": {
+   "class": "ga",
+   "date": "October 26, 2026",
+   "title": "macOS 27.2 (26B123)",
+   "url": "https://developer.apple.com/news/releases/release-20261026d/",
+   "version": "27.2"
+  },
+  "26B131": {
+   "class": "ga",
+   "date": "November 9, 2026",
+   "title": "macOS 27.2.1 (26B131)",
+   "url": "https://developer.apple.com/news/releases/release-20261109d/",
+   "version": "27.2.1"
+  },
+  "26B5086k": {
+   "class": "beta",
+   "date": "September 16, 2026",
+   "title": "macOS 27.2 beta (26B5086k)",
+   "url": "https://developer.apple.com/news/releases/release-20260916c/",
+   "version": "27.2"
+  },
+  "26B5091g": {
+   "class": "beta",
+   "date": "September 21, 2026",
+   "title": "macOS 27.2 beta 2 (26B5091g)",
+   "url": "https://developer.apple.com/news/releases/release-20260921c/",
+   "version": "27.2"
+  },
+  "26B5101f": {
+   "class": "beta",
+   "date": "October 5, 2026",
+   "title": "macOS 27.2 beta 3 (26B5101f)",
+   "url": "https://developer.apple.com/news/releases/release-20261005c/",
+   "version": "27.2"
+  },
+  "26B5112a": {
+   "class": "beta",
+   "date": "October 13, 2026",
+   "title": "macOS 27.2 beta 4 (26B5112a)",
+   "url": "https://developer.apple.com/news/releases/release-20261013c/",
+   "version": "27.2"
+  },
+  "26C5035r": {
+   "class": "beta",
+   "date": "November 3, 2026",
+   "title": "macOS 27.3 beta (26C5035r)",
+   "url": "https://developer.apple.com/news/releases/release-20261103c/",
+   "version": "27.3"
+  },
+  "26C5047e": {
+   "class": "beta",
+   "date": "November 16, 2026",
+   "title": "macOS 27.3 beta 2 (26C5047e)",
+   "url": "https://developer.apple.com/news/releases/release-20261116c/",
+   "version": "27.3"
+  },
+  "26C5056a": {
+   "class": "beta",
+   "date": "November 30, 2026",
+   "title": "macOS 27.3 beta 3 (26C5056a)",
+   "url": "https://developer.apple.com/news/releases/release-20261130d/",
+   "version": "27.3"
+  },
+  "26C60": {
+   "class": "rc",
+   "date": "December 7, 2026",
+   "title": "macOS 27.3 RC (26C60)",
+   "url": "https://developer.apple.com/news/releases/release-20261207e/",
+   "version": "27.3"
+  },
+  "26C62": {
+   "class": "ga",
+   "date": "December 14, 2026",
+   "title": "macOS 27.3 (26C62)",
+   "url": "https://developer.apple.com/news/releases/release-20261214e/",
+   "version": "27.3"
+  },
+  "26C91": {
+   "class": "ga",
+   "date": "December 21, 2026",
+   "title": "macOS 27.3.1 (26C91)",
+   "url": "https://developer.apple.com/news/releases/release-20261221i/",
+   "version": "27.3.1"
+  },
+  "26D5036g": {
+   "class": "beta",
+   "date": "December 15, 2026",
+   "title": "macOS 27.4 beta (26D5036g)",
+   "url": "https://developer.apple.com/news/releases/release-20261215d/",
+   "version": "27.4"
+  },
+  "26D5036l": {
+   "class": "beta",
+   "date": "December 22, 2026",
+   "title": "macOS 27.4 beta 1 v2 (26D5036l)",
+   "url": "https://developer.apple.com/news/releases/release-20261222d/",
+   "version": "27.4"
+  }
+ },
+ "schema": "app-publish-toolchain-registry/v1",
+ "source": "https://developer.apple.com/news/releases/",
+ "source_sha256": "457e684870328bb93567bc19631d0f61f7c772f9ba0b8dbde60e1abc8659006a"
+}

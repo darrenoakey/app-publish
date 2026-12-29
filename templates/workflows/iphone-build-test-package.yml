@@ -1,0 +1,72 @@
+# Reusable shape for an iPhone app's GitHub workflow (copy into the app repo).
+#
+#   build-test  portable: build + unit/UI tests in ONE job, uploads nothing, so it
+#               never depends on Actions artifact storage.
+#   package     unsigned release product only. A 1-byte artifact-capacity probe runs
+#               BEFORE xcodebuild, so a full account artifact quota fails in seconds
+#               with GitHub's exact message instead of after the whole build. The
+#               product is kept for 1 day only; the protected signer downloads it.
+#   Signing and App Store upload never run here: `app-publish` on the signer route
+#   signs the downloaded product after `./run routes provenance` accepts it.
+#
+# Before pushing, run `./run routes probe --app <app>` in app-publish: it names the
+# eligible route per stage, or the exact reason none is eligible.
+name: iPhone build, test and unsigned package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: xcode-27          # must match an eligible route from `./run routes probe`
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the pinned GA Xcode and print host provenance
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphoneos|iphonesimulator'
+      - name: Build and test (no artifacts)
+        run: |
+          set -euo pipefail
+          xcodebuild test -scheme "$SCHEME" -destination "platform=iOS Simulator,name=iPhone 17" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+        env:
+          SCHEME: App
+  package:
+    needs: build-test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write artifact-capacity probe
+        run: echo "artifact-capacity-probe ${GITHUB_RUN_ID}" > "$RUNNER_TEMP/artifact-capacity-probe.txt"
+      - name: artifact-capacity-probe (fails fast when account artifact storage is full)
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-capacity-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact-capacity-probe.txt
+          retention-days: 1
+          if-no-files-found: error
+      - name: Select the pinned GA Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+      - name: Archive unsigned
+        run: |
+          set -euo pipefail
+          xcodebuild archive -scheme "$SCHEME" -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+          ditto -c -k --keepParent "$RUNNER_TEMP/App.xcarchive" "$RUNNER_TEMP/App.xcarchive.zip"
+        env:
+          SCHEME: App
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/App.xcarchive.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

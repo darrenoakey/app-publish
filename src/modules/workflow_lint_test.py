@@ -1,0 +1,62 @@
+from pathlib import Path
+
+from modules import routes as r
+from modules import workflow_lint as w
+
+LABELS = {
+    "xcode-27": {
+        "kind": "github-hosted",
+        "image_version": "20261216",
+        "xcodes": [
+            {"path": "/Applications/Xcode_27.3.app", "version": "27.3", "iphoneos_sdk": "27.3"},
+            {"path": "/Applications/Xcode_27.2.app", "version": "27.2", "iphoneos_sdk": "27.2"},
+        ],
+    },
+    "macos-26": {
+        "kind": "github-hosted",
+        "image_version": "20261215",
+        "xcodes": [{"path": "/Applications/Xcode_26.6.app", "version": "26.6", "iphoneos_sdk": "26.5"}],
+    },
+}
+DUO = r.Requirement(app="golf", min_ios_sdk="27.1")
+
+DRIFTED = """
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Archive
+        run: fastlane ios build
+      - name: Upload binary
+        run: fastlane ios upload_binary
+      - name: Keep IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+"""
+
+
+def checks(findings):
+    return sorted(f.check for f in findings)
+
+
+def test_drifted_workflow_reports_every_class():
+    found = w.lint(DRIFTED, LABELS, DUO)
+    assert checks(found) == ["artifact-capacity", "artifact-retention", "hosted-signing", "ios-sdk"]
+    assert "provides iOS SDK 26.5; golf needs >= 27.1" in next(f.detail for f in found if f.check == "ios-sdk")
+
+
+def test_missing_and_unknown_labels_and_removed_xcode():
+    assert checks(w.lint("jobs: {}", LABELS, DUO)) == ["runs-on"]
+    assert "matches no configured route" in w.lint("    runs-on: macos-13\n", LABELS, DUO)[0].detail
+    gone = "    runs-on: [xcode-27]\n      - run: sudo xcode-select -s /Applications/Xcode_26.6.app\n"
+    assert "is not on the xcode-27 image" in w.lint(gone, LABELS, DUO)[0].detail
+    default = "    runs-on: xcode-27\n      - run: sudo xcode-select -s /Applications/Xcode.app\n"
+    assert w.lint(default, LABELS, DUO) == []
+
+
+def test_shared_template_is_clean():
+    template = Path(__file__).resolve().parents[2] / "templates" / "workflows" / "iphone-build-test-package.yml"
+    assert w.lint(template.read_text(), LABELS, DUO) == []

@@ -21,3 +21,4 @@ def test_extract_rejection_text_keeps_itms_lines() -> None:
 def test_lookup_rejection_reads_gmail_archive_for_ol_golf() -> None:
     text = lookup_rejection("OL Golf")
     assert "ITMS-90111" in text or "Invalid Binary" in text
+    assert "ready for distribution" not in text.lower()

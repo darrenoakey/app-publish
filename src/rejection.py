@@ -62,7 +62,8 @@ def extract_rejection_text(body_html: str, body_text: str = "") -> str:
 
 # ##################################################################
 # lookup rejection
-# latest Apple mail for this app name from the local gmail_archive
+# latest Apple rejection mail for this app name from the local gmail_archive;
+# approval mails ("Ready for Distribution") also cite the App Review Guidelines, so they are excluded
 def lookup_rejection(app_name: str, dsn: str = GMAIL_ARCHIVE_DSN) -> str:
     name = app_name.strip()
     if not name:
@@ -84,6 +85,8 @@ def lookup_rejection(app_name: str, dsn: str = GMAIL_ARCHIVE_DSN) -> str:
                         AND (search.body_html ILIKE %s OR search.body_text ILIKE %s)
                     )
                   )
+                  AND m.subject NOT ILIKE %s
+                  AND m.subject NOT ILIKE %s
                   AND (
                     m.subject ILIKE %s
                     OR m.subject ILIKE %s
@@ -102,6 +105,8 @@ def lookup_rejection(app_name: str, dsn: str = GMAIL_ARCHIVE_DSN) -> str:
                     pattern,
                     pattern,
                     pattern,
+                    "%Ready for Distribution%",
+                    "%Ready for Sale%",
                     "%Action needed%",
                     "%Invalid Binary%",
                     "%rejected%",

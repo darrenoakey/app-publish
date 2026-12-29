@@ -1,0 +1,76 @@
+# Runner routes: shared iPhone build/test, release-build and signing readiness
+
+`./run routes` decides, before any job is queued, which configured machine can do
+each stage for each app, and fails fast with every machine's exact reason when none
+can. It never installs, upgrades, signs, uploads or starts a simulator.
+
+| Stage | Needs |
+|---|---|
+| `build_test` | reachable host; an Apple-published Xcode that runs on that CPU and macOS and ships the app's minimum iOS SDK |
+| `release_build` | the above, plus a GA Xcode, a host macOS in the app's accepted classes (default `ga`, or the app's pinned build list), and for hosted routes working Actions artifact storage to hand the product to the signer |
+| `sign` | only routes configured `signer = true`; ready when `rcodesign` and the encrypted distribution identity are present (same checks as `run health`, no Apple call) |
+
+Commands (from this repo):
+
+```sh
+./run routes probe [--app APP] [--stage build_test|release_build|sign] [--json FILE] [--write-facts FILE]
+./run routes probe --facts FILE          # re-evaluate recorded facts offline
+./run routes lint-workflows [--app APP]  # drift in each app's GitHub workflow
+./run routes provenance --app APP PATH   # release eligibility of a built .ipa or .app
+./run routes refresh-registry            # refetch Apple's releases page into src/toolchain_registry.json
+```
+
+`probe` exits 0 when every requested app/stage has a route and 3 otherwise. The
+`upload` pipeline step calls the same provenance check and refuses an IPA whose own
+`DTXcodeBuild`, `DTSDKName` or `BuildMachineOSBuild` is not release-eligible.
+
+## Sources of truth
+
+* `src/toolchain_registry.json` (committed): every macOS and Xcode build on Apple's
+  Developer Releases page, classed `ga`, `rc` or `beta`. GA wins when Apple ships the
+  final release under the RC build. A release build numbered above a GA build of the
+  same train (for example `25G342` after `25G83`) is a post-GA update and counts as GA.
+  Anything else is `unreviewed`. Refresh it whenever Apple publishes a release.
+* Hosts: a read-only shell probe (`sw_vers`, Xcode bundle plists, binary architectures)
+  run locally or over key-only SSH.
+* GitHub-hosted labels: the `actions/runner-images` readme for the label (its real
+  Xcodes and the SDK each ships), and the annotations of recent real jobs in the
+  `[evidence]` repos. Billing, capacity and artifact-storage failures stay current until
+  a later job proves them cleared.
+
+## `local/config.toml` (gitignored)
+
+```toml
+order = ["main", "gh-xcode-27", "mini"]          # preference order
+
+[routes.main]
+kind = "local"
+signer = true
+[routes.gh-xcode-27]
+kind = "github-hosted"
+label = "xcode-27"
+readme = "xcode-27-arm64-Readme.md"
+[routes.mini]
+kind = "ssh"
+ssh_host = "10.0.0.46"
+
+[evidence]
+repos = ["owner/app"]
+
+[app_defaults]
+min_ios_sdk = "27.1"
+release_host_classes = ["ga"]
+
+[apps.cobble]
+repo = "/path/to/checkout"
+workflow = ".github/workflows/package.yml"
+allowed_macos_builds = ["26B123", "26B131"]     # an app's own intentional pin is honoured, never widened
+exact_xcode_build = "27B52"
+```
+
+## Workflow shape
+
+`templates/workflows/iphone-build-test-package.yml` keeps build/test artifact-free,
+probes artifact capacity before the release archive, keeps the unsigned product for one
+day, and leaves signing to the signer route. `lint-workflows` reports each app's drift
+from that shape.
