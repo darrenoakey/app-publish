@@ -10,40 +10,51 @@ import secrets_store
 
 SERVICE_NAME = "app-publish"
 
-# track missing secrets for validation
-_missing_secrets: list[str] = []
+# required secrets by the setting name modules import them as
+REQUIRED_SECRETS = {
+    "TEAM_ID": "team_id",
+    "APPLE_ID": "apple_id",
+    "BUNDLE_ID_PREFIX": "bundle_id_prefix",
+    "API_KEY_ID": "api_key_id",
+    "API_ISSUER_ID": "api_issuer_id",
+    "API_PRIVATE_KEY": "api_private_key",
+    "GITHUB_USER": "github_user",
+    "CONTACT_FIRST_NAME": "contact_first_name",
+    "CONTACT_LAST_NAME": "contact_last_name",
+    "CONTACT_EMAIL": "contact_email",
+    "CONTACT_PHONE": "contact_phone",
+    "SUPPORT_DOMAIN": "support_domain",
+    "SUPPORT_S3_BUCKET": "support_s3_bucket",
+    "SUPPORT_CLOUDFRONT_ID": "support_cloudfront_id",
+    "COMPANY_NAME": "company_name",
+    "SUPPORT_EMAIL_DOMAIN": "support_email_domain",
+}
 
 
 # ##################################################################
-# get secret
-# retrieve a secret from the configured app-publish provider namespace
-def get_secret(key: str, required: bool = True) -> str | None:
-    val = secrets_store.get_secret(SERVICE_NAME, key)
-    if not val and required:
-        _missing_secrets.append(key)
-    return val
+# module attribute
+# read a secret setting the first time something imports it, then keep it. Every read
+# starts a provider process, so importing this file for its constants must read none.
+def __getattr__(name: str) -> str | None:
+    if name in REQUIRED_SECRETS:
+        value = secrets_store.get_secret(SERVICE_NAME, REQUIRED_SECRETS[name]) or None
+    elif name == "SUPPORT_EMAIL_PREFIX":
+        value = secrets_store.get_secret(SERVICE_NAME, "support_email_prefix") or "support_"
+    elif name == "CERTIFICATE_REPO":
+        user = setting("GITHUB_USER")
+        value = f"{user}/app_store_certificates" if user else None
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
 
 
-# required secrets - these are loaded and validated at startup
-# apple developer account
-TEAM_ID = get_secret("team_id")
-APPLE_ID = get_secret("apple_id")
-BUNDLE_ID_PREFIX = get_secret("bundle_id_prefix")
+# ##################################################################
+# setting
+# a secret setting by name, read at most once per process
+def setting(name: str) -> str | None:
+    return globals()[name] if name in globals() else __getattr__(name)
 
-# app store connect api
-API_KEY_ID = get_secret("api_key_id")
-API_ISSUER_ID = get_secret("api_issuer_id")
-API_PRIVATE_KEY = get_secret("api_private_key")
-
-# github
-GITHUB_USER = get_secret("github_user")
-CERTIFICATE_REPO = f"{GITHUB_USER}/app_store_certificates" if GITHUB_USER else None
-
-# contact info
-CONTACT_FIRST_NAME = get_secret("contact_first_name")
-CONTACT_LAST_NAME = get_secret("contact_last_name")
-CONTACT_EMAIL = get_secret("contact_email")
-CONTACT_PHONE = get_secret("contact_phone")
 
 # paths
 APP_PUBLISH_DIR = Path(__file__).parent.resolve()
@@ -106,14 +117,6 @@ PIPELINE_STEPS = [
 # steps that are best-effort: failure logs a warning but does not halt the pipeline
 OPTIONAL_STEPS = {"deploy"}
 
-# support page configuration
-SUPPORT_DOMAIN = get_secret("support_domain")
-SUPPORT_S3_BUCKET = get_secret("support_s3_bucket")
-SUPPORT_CLOUDFRONT_ID = get_secret("support_cloudfront_id")
-COMPANY_NAME = get_secret("company_name")
-SUPPORT_EMAIL_PREFIX = get_secret("support_email_prefix", required=False) or "support_"
-SUPPORT_EMAIL_DOMAIN = get_secret("support_email_domain")
-
 # web tech indicators (files that suggest web-based project)
 WEB_INDICATORS = [
     "index.html",
@@ -138,14 +141,15 @@ SWIFT_INDICATORS = [
 # validate secrets
 # check that all required secrets are present in daz-secrets
 def validate_secrets() -> None:
-    if _missing_secrets:
+    missing = [key for name, key in REQUIRED_SECRETS.items() if not setting(name)]
+    if missing:
         print("Error: Missing required secrets in daz-secrets.")
         print(f"Service name: {SERVICE_NAME}")
         print("\nMissing secrets:")
-        for key in _missing_secrets:
+        for key in missing:
             print(f"  - {key}")
         print("\nTo add a secret, run the prompt-free provider setup:")
         print("  python3 src/setup_secrets.py")
         print("\nOr pipe one directly without exposing it in argv:")
-        print(f"  daz-secrets set {SERVICE_NAME} {_missing_secrets[0]}")
+        print(f"  daz-secrets set {SERVICE_NAME} {missing[0]}")
         sys.exit(1)
