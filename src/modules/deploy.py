@@ -53,6 +53,11 @@ def _bundle_id_from_project_yml(project_yml: Path) -> str | None:
     return matches[0]
 
 
+def has_project_file(xcodeproj: Path) -> bool:
+    """Whether xcodebuild can read this project; without the file it only starts up to fail."""
+    return (xcodeproj / "project.pbxproj").is_file()
+
+
 def detect_bundle_id(project_path: Path) -> str | None:
     # Many repos keep the Xcode project under ios/ rather than the repo root
     # (agentd3-ios does), so probe the root first and then the usual iOS dirs.
@@ -75,7 +80,7 @@ def detect_bundle_id(project_path: Path) -> str | None:
 
     # try finding xcodeproj and reading build settings
     for directory in search_dirs:
-        for xcodeproj in directory.glob("*.xcodeproj"):
+        for xcodeproj in filter(has_project_file, directory.glob("*.xcodeproj")):
             ret_code, output = exec_cmd(
                 ["xcodebuild", "-project", str(xcodeproj), "-showBuildSettings"],
                 timeout=30,
@@ -103,14 +108,15 @@ def detect_project_type(project_path: Path) -> tuple[str, Path, str]:
     for directory in (project_path, project_path / "ios"):
         for xcodeproj in sorted(directory.glob("*.xcodeproj")):
             # get scheme from xcodebuild -list
-            ret_code, output = exec_cmd(
-                ["xcodebuild", "-project", str(xcodeproj), "-list"],
-                timeout=30,
-            )
-            if ret_code == 0:
-                schemes = parse_schemes(output)
-                if schemes:
-                    return "native", xcodeproj, pick_scheme(schemes, xcodeproj.stem)
+            if has_project_file(xcodeproj):
+                ret_code, output = exec_cmd(
+                    ["xcodebuild", "-project", str(xcodeproj), "-list"],
+                    timeout=30,
+                )
+                if ret_code == 0:
+                    schemes = parse_schemes(output)
+                    if schemes:
+                        return "native", xcodeproj, pick_scheme(schemes, xcodeproj.stem)
 
             # alternative: use project name as scheme
             return "native", xcodeproj, xcodeproj.stem

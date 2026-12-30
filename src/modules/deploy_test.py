@@ -101,6 +101,7 @@ def test_device_output_parsers_filter_and_deduplicate_real_command_shapes() -> N
 def test_local_deploy_boundaries_fail_before_any_device_change(tmp_path) -> None:
     native = tmp_path / "Reader.xcodeproj"
     native.mkdir()
+    (native / "project.pbxproj").write_text("not a project")  # the real xcodebuild runs and refuses it
     assert detect_project_type(tmp_path) == ("native", native, "Reader")
     assert detect_bundle_id(tmp_path) is None
     assert ensure_dev_profile("com.example.reader") is True
@@ -211,3 +212,4 @@ def test_native_project_under_ios_dir_is_detected(tmp_path) -> None:
     assert kind == "native"
     assert xcodeproj == project
     assert scheme == "agentd3-ios"
+    assert detect_bundle_id(tmp_path) is None
