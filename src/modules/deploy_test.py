@@ -1,5 +1,8 @@
 import importlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 import modules.deploy as deploy_module
 from modules.deploy import (
@@ -98,12 +101,31 @@ def test_device_output_parsers_filter_and_deduplicate_real_command_shapes() -> N
     assert parse_devicectl_devices("not json") == []
 
 
-def test_local_deploy_boundaries_fail_before_any_device_change(tmp_path) -> None:
-    native = tmp_path / "Reader.xcodeproj"
-    native.mkdir()
-    (native / "project.pbxproj").write_text("not a project")  # the real xcodebuild runs and refuses it
-    assert detect_project_type(tmp_path) == ("native", native, "Reader")
-    assert detect_bundle_id(tmp_path) is None
+@pytest.fixture(scope="module")
+def real_tools(tmp_path_factory):
+    """Results of the independent real tool calls, started together: each mostly waits on Apple or npm."""
+    native = tmp_path_factory.mktemp("native")
+    (native / "Reader.xcodeproj").mkdir()
+    (native / "Reader.xcodeproj" / "project.pbxproj").write_text("not a project")  # xcodebuild runs and refuses it
+    capacitor = tmp_path_factory.mktemp("capacitor")
+    (capacitor / "node_modules" / ".bin").mkdir(parents=True)
+    (capacitor / "node_modules" / ".bin" / "cap").symlink_to("/usr/bin/false")
+    missing_app = str(tmp_path_factory.mktemp("install") / "Missing.app")
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        yield {
+            "native": native,
+            "project_type": pool.submit(detect_project_type, native),
+            "bundle_id": pool.submit(detect_bundle_id, native),
+            "sync": pool.submit(sync_web_content, capacitor),
+            "install": pool.submit(install_on_device, missing_app, "missing-device-id"),
+            "devices": pool.submit(find_connected_devices),
+        }
+
+
+def test_local_deploy_boundaries_fail_before_any_device_change(tmp_path, real_tools) -> None:
+    native = real_tools["native"] / "Reader.xcodeproj"
+    assert real_tools["project_type"].result() == ("native", native, "Reader")
+    assert real_tools["bundle_id"].result() is None
     assert ensure_dev_profile("com.example.reader") is True
     assert (
         build_for_device(
@@ -113,12 +135,8 @@ def test_local_deploy_boundaries_fail_before_any_device_change(tmp_path) -> None
         )
         is None
     )
-
-    command_directory = tmp_path / "node_modules" / ".bin"
-    command_directory.mkdir(parents=True)
-    (command_directory / "cap").symlink_to("/usr/bin/false")
-    assert sync_web_content(tmp_path) is False
-    assert install_on_device(str(tmp_path / "Missing.app"), "missing-device-id") is False
+    assert real_tools["sync"].result() is False
+    assert real_tools["install"].result() is False
 
 
 def test_install_command_attempts_put_devicectl_before_ios_deploy() -> None:
@@ -138,8 +156,8 @@ def test_install_command_attempts_work_without_a_device_id() -> None:
     assert "--id" not in attempts[1]
 
 
-def test_connected_device_discovery_uses_the_real_apple_toolchain() -> None:
-    devices = find_connected_devices()
+def test_connected_device_discovery_uses_the_real_apple_toolchain(real_tools) -> None:
+    devices = real_tools["devices"].result()
     assert isinstance(devices, list)
     for device in devices:
         assert set(device) == {"id", "name", "model", "os"}
