@@ -131,7 +131,9 @@ def extract(package: Path, out: Path) -> Path:
 
 
 def _gh(*args: str) -> bytes:
-    done = subprocess.run(["gh", "api", *args], capture_output=True, timeout=300, check=False)
+    # Job logs and packages hold escape bytes, which gh otherwise refuses to print. They are only parsed here.
+    command = ["gh", "api", "--allow-escape-sequences", *args]
+    done = subprocess.run(command, capture_output=True, timeout=300, check=False)
     if done.returncode:
         raise Refused(f"gh api {args[-1]}: {done.stderr.decode(errors='replace').strip()[:200]}")
     return done.stdout

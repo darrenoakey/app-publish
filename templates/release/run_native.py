@@ -6,7 +6,7 @@
 
 Creates a simulator, runs ``xcodebuild test`` with the given arguments, deletes the
 simulator again, and fails unless exactly N tests ran and all N passed.
-Nothing is uploaded: failures are printed to the job log.
+Nothing is uploaded: a NATIVE_TESTS receipt line and any failures go to the job log.
 Copy this file into ``.github/release/run_native.py`` of an app repo.
 """
 
@@ -43,6 +43,13 @@ def problems(summary: dict, expected: int) -> list:
     if set(counts.values()) != {expected} or summary.get("result") != "Passed":
         found.append(f"expected {expected} tests, all passed; got {counts}, result {summary.get('result')}")
     return found
+
+
+def receipt(summary: dict, device: str, runtime: str) -> str:
+    """One log line naming the commit, simulator and Xcode's own counts for this run."""
+    counts = {key: summary.get(key) for key in ("result", "totalTestCount", "passedTests", "failedTests")}
+    commit = os.environ.get("GITHUB_SHA", "local")
+    return "NATIVE_TESTS " + json.dumps({"commit": commit, "device": device, "runtime": runtime, **counts})
 
 
 def xcodebuild_command(udid: str, bundle: Path, extra: list) -> list:
@@ -91,7 +98,9 @@ def run(expected: int, device: str, grant: str, extra: list) -> int:
             text = subprocess.check_output(
                 ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(bundle)], timeout=300
             )
-        found = problems(json.loads(text), expected)
+        summary = json.loads(text)
+        print(receipt(summary, kind, runtime), flush=True)
+        found = problems(summary, expected)
         for line in found:
             print(f"::error::{line}", flush=True)
         return status or int(bool(found))

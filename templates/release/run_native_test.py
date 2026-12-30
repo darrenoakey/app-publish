@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -56,3 +57,13 @@ def test_command_runs_the_given_tests_unsigned_on_the_owned_simulator():
 def test_an_unknown_device_stops_before_any_simulator_is_created():
     with pytest.raises(SystemExit, match="no installed iOS runtime supports iPhone Zero"):
         run_native.main(["--expect", "1", "--device", "iPhone Zero", "--", "-project", "A", "-scheme", "A"])
+
+
+def test_receipt_names_the_commit_simulator_and_counts(monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+    line = run_native.receipt(
+        {"result": "Passed", "totalTestCount": 2, "passedTests": 2, "failedTests": 0}, "Duo", "27"
+    )
+    label, _, data = line.partition(" ")
+    assert label == "NATIVE_TESTS" and json.loads(data)["commit"] == "a" * 40
+    assert json.loads(data)["totalTestCount"] == 2 and json.loads(data)["device"] == "Duo"
