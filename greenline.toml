@@ -3,8 +3,9 @@
 contract_version = 1
 main_branch = "main"
 
-# Verdict command. cwd = the worktree being gated. Must build + lint + run the
-# FULL test suite against a TEST datastore, and exit nonzero on any failure.
+# Verdict command. cwd = the worktree being gated. Must build + lint the
+# whole repo and run every test the change can break (src/gate_check.py selects them;
+# an unmapped change runs all) against a TEST datastore, and exit nonzero on any failure.
 # Must be safe to run concurrently from multiple worktrees.
 check = "./run check"
 

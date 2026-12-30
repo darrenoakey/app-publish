@@ -215,9 +215,9 @@ def command_routes(args: argparse.Namespace) -> int:
 
 # ##################################################################
 # command check
-# run full test suite and quality gates
+# whole-repo quality gates plus every real test the change can break
 def command_check(args: argparse.Namespace) -> int:
-    return run_command(["dazpycheck"])
+    return run_command([sys.executable, str(SCRIPT_DIR / "src" / "gate_check.py")])
 
 
 # ##################################################################
@@ -313,7 +313,7 @@ def main(argv: list[str]) -> int:
     p_routes.set_defaults(func=command_routes)
 
     # check
-    p_check = sub.add_parser("check", help="Run full test suite and gates (dazpycheck)")
+    p_check = sub.add_parser("check", help="Run whole-repo gates and the tests this change can break")
     p_check.set_defaults(func=command_check)
 
     # health
