@@ -180,10 +180,30 @@ def runner_readme(label_readme: str) -> str:
     return result.stdout
 
 
+def stored_event(repo: str, artifact: dict) -> dict:
+    """Evidence that the account's artifact storage accepted a file at this time."""
+    return {
+        "repo": repo,
+        "run": (artifact.get("workflow_run") or {}).get("id"),
+        "job": None,
+        "labels": [],
+        "conclusion": None,
+        "at": artifact["created_at"],
+        "ran_on_hosted": False,
+        "classes": [],
+        "messages": [],
+        "artifact_stored": True,
+    }
+
+
 def hosted_evidence(repos: list[str], runs_per_repo: int = 6) -> list[dict]:
     """Real hosted macOS job outcomes and annotations from recent runs, newest first."""
     events = []
     for repo in repos:
+        # Public repositories do not draw on the private storage allowance, so they prove nothing about it.
+        if _gh(f"repos/{repo}")["private"]:
+            for stored in _gh(f"repos/{repo}/actions/artifacts?per_page=1").get("artifacts", []):
+                events.append(stored_event(repo, stored))
         runs = _gh(f"repos/{repo}/actions/runs?per_page={runs_per_repo}")
         for run in runs.get("workflow_runs", []):
             for job in _gh(f"repos/{repo}/actions/runs/{run['id']}/jobs").get("jobs", []):
@@ -215,7 +235,8 @@ def hosted_blockers(events: list[dict], label: str) -> tuple[list[str], str]:
     """Blockers still current for one hosted label: the newest evidence of each class wins.
 
     A billing or artifact-storage failure is account-wide and cleared by any later job
-    that a hosted runner actually ran (artifact storage: by a later successful job).
+    that a hosted runner actually ran; artifact storage only by an artifact stored later,
+    because a successful job that stores nothing proves nothing about storage.
     Capacity is per label and cleared by a later job on that label that a runner took.
     """
     blockers, artifact = [], ""
@@ -228,7 +249,7 @@ def hosted_blockers(events: list[dict], label: str) -> tuple[list[str], str]:
             if name == "capacity":
                 return label in e["labels"] and e["ran_on_hosted"]
             if name == "artifact_storage":
-                return e["conclusion"] == "success" and e["ran_on_hosted"]
+                return bool(e.get("artifact_stored"))
             return e["ran_on_hosted"]
 
         if any(clears(e) and (e["at"] or "") > (hit["at"] or "") for e in events):
@@ -238,7 +259,7 @@ def hosted_blockers(events: list[dict], label: str) -> tuple[list[str], str]:
             f"at {hit['at']}: {next((m for m in hit['messages'] if ANNOTATION_CLASSES[name] in m), '-').splitlines()[0]}"
         )
         if name == "artifact_storage":
-            artifact = text
+            artifact = text + " The monthly allowance resets at 00:00 UTC on the 1st."
         else:
             blockers.append(text)
     return blockers, artifact

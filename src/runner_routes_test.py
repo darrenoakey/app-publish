@@ -206,4 +206,4 @@ def test_readback_refuses_an_app_with_no_approved_storage(tmp_path):
         code = rr.main(
             ["readback", "--app", "nobody", "--run", "1", "--commit", "a" * 40, "--out", str(tmp_path / "x")]
         )
-    assert code == 1 and "REFUSE nobody has no approved private draft release" in errors.getvalue()
+    assert code == 1 and "REFUSE nobody has no approved package storage" in errors.getvalue()

@@ -1,72 +1,98 @@
-# Reusable shape for an iPhone app's GitHub workflow (copy into the app repo).
+# Shared read-only shape for an iPhone app's GitHub workflow. Use this one by default.
 #
-#   build-test  portable: build + unit/UI tests in ONE job, uploads nothing, so it
-#               never depends on Actions artifact storage.
-#   package     unsigned release product only. A 1-byte artifact-capacity probe runs
-#               BEFORE xcodebuild, so a full account artifact quota fails in seconds
-#               with GitHub's exact message instead of after the whole build. The
-#               product is kept for 1 day only; the protected signer downloads it.
-#   Signing and App Store upload never run here: `app-publish` on the signer route
-#   signs the downloaded product after `./run routes provenance` accepts it.
+#   build-test  the app's own native tests in one job. It stores nothing.
+#   package     unsigned release product, kept as an ordinary artifact for one day. No job
+#               has repository write permission. A tiny upload runs BEFORE xcodebuild, so
+#               full artifact storage fails in seconds and not after the whole build.
+#   Signing and App Store upload never run here: on the signer route,
+#   `./run routes readback` in app-publish accepts the package only when the run, its job
+#   log, GitHub's digest and the manifest all agree.
 #
-# Before pushing, run `./run routes probe --app <app>` in app-publish: it names the
-# eligible route per stage, or the exact reason none is eligible.
+#   package runs only on a manual dispatch with mode=package, only in the one private
+#   repository whose numeric ID is written below (APP: replace the 0 in `if`).
+#   When artifact storage is full and cannot wait for the monthly reset, use
+#   iphone-build-test-private-handoff.yml, which needs approved repository write access.
+#
+# Copy templates/release/{record,run_native}.py into .github/release/ and edit the lines
+# marked APP. Before pushing, run `./run routes probe --app <app>` in app-publish.
 name: iPhone build, test and unsigned package
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-permissions:
-  contents: read
+    inputs:
+      mode:
+        description: "build-test stores nothing; package also keeps the unsigned product for one day"
+        type: choice
+        options: [build-test, package]
+        default: build-test
+permissions: {}
+concurrency:
+  group: iphone-build-test-package-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-test:
     runs-on: xcode-27          # must match an eligible route from `./run routes probe`
-    timeout-minutes: 45
+    permissions:
+      contents: read           # a private repository cannot be checked out without it
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Select the pinned GA Xcode and print host provenance
         run: |
           set -euo pipefail
-          sudo xcode-select -s /Applications/Xcode_27.3.app
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           sw_vers
-          xcodebuild -version
-          xcodebuild -showsdks | grep -E 'iphoneos|iphonesimulator'
-      - name: Build and test (no artifacts)
-        run: |
-          set -euo pipefail
-          xcodebuild test -scheme "$SCHEME" -destination "platform=iOS Simulator,name=iPhone 17" \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
-        env:
-          SCHEME: App
+          xcodebuild -version | tee /dev/stderr | grep -x 'Build version 27B52'
+      - name: Prepare the project
+        run: "true"            # APP: for example `xcodegen generate`, or `npm ci` and `npx --no-install cap sync ios`
+      - name: Run the native tests (no artifacts)
+        run: |                 # APP: the project, scheme, tests and exact test count
+          python3 -B .github/release/run_native.py --expect 1 -- \
+            -project App.xcodeproj -scheme App -configuration Debug -derivedDataPath "$RUNNER_TEMP/dd"
   package:
     needs: build-test
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.mode == 'package' &&
+      github.event.repository.private && github.repository_id == '0'
     runs-on: xcode-27
+    permissions:
+      contents: read           # storing an artifact needs no repository write permission
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Write artifact-capacity probe
-        run: echo "artifact-capacity-probe ${GITHUB_RUN_ID}" > "$RUNNER_TEMP/artifact-capacity-probe.txt"
-      - name: artifact-capacity-probe (fails fast when account artifact storage is full)
+        with:
+          persist-credentials: false
+      - name: Write artifact-capacity-probe
+        run: echo "${GITHUB_RUN_ID}" > "$RUNNER_TEMP/artifact-capacity-probe.txt"
+      - name: artifact-capacity-probe (fails in seconds when artifact storage is full)
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-capacity-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: artifact-capacity-probe-${{ github.run_id }}
           path: ${{ runner.temp }}/artifact-capacity-probe.txt
           retention-days: 1
           if-no-files-found: error
       - name: Select the pinned GA Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.3.app
-      - name: Archive unsigned
         run: |
           set -euo pipefail
-          xcodebuild archive -scheme "$SCHEME" -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
-          ditto -c -k --keepParent "$RUNNER_TEMP/App.xcarchive" "$RUNNER_TEMP/App.xcarchive.zip"
-        env:
-          SCHEME: App
-      - uses: actions/upload-artifact@v4
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version | tee /dev/stderr | grep -x 'Build version 27B52'
+      - name: Prepare the project
+        run: "true"            # APP: the same preparation as build-test
+      - name: Archive unsigned and record the run
+        run: |                 # APP: the project and scheme
+          set -euo pipefail
+          number="$(date -u +%y%m%d%H%M)"
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/App-unsigned.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CURRENT_PROJECT_VERSION="$number" CODE_SIGNING_ALLOWED=NO
+          python3 -B .github/release/record.py --archive "$RUNNER_TEMP/App-unsigned.xcarchive" \
+            --build-number "$number" --out "$RUNNER_TEMP/handoff"
+      - name: Keep the unsigned product for one day
+        uses: actions/upload-artifact@v4
         with:
-          name: unsigned-${{ github.sha }}
-          path: ${{ runner.temp }}/App.xcarchive.zip
+          name: unsigned-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/handoff/
           retention-days: 1
           compression-level: 0
           if-no-files-found: error

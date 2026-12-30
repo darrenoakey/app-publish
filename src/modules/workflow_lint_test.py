@@ -100,3 +100,19 @@ def test_private_handoff_must_stay_opt_in_scoped_and_artifact_free():
         assert old in text
         found = [f for f in w.lint(text.replace(old, new), LABELS, DUO) if f.check == "handoff-scope"]
         assert found, expected
+
+
+def test_default_package_template_never_asks_for_write_permission():
+    path = Path(__file__).resolve().parents[2] / "templates" / "workflows" / "iphone-build-test-package.yml"
+    text = path.read_text()
+    assert "permissions: {}" in text
+    assert not [line for line in text.splitlines() if line.partition("#")[0].rstrip().endswith(": write")]
+    package = text.partition("\n  package:")[2]
+    order = [
+        "artifact-capacity-probe-${{",
+        "xcodebuild archive",
+        "record.py",
+        "name: unsigned-${{ github.sha }}-${{ github.run_id }}",
+    ]
+    assert [package.index(x) for x in order] == sorted(package.index(x) for x in order)
+    assert package.count("retention-days: 1") == 2 and "github.event.repository.private" in package

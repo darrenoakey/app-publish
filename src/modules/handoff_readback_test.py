@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import tarfile
+import zipfile
 
 import pytest
 
@@ -51,9 +52,8 @@ LOG = "".join(f"2026-12-30T00:00:00.0Z HANDOFF {json.dumps(a)}\n" for a in ASSET
 
 
 def test_every_link_of_a_good_run_is_accepted():
-    h.check_storage(
-        {"id": 1, "owner": {"id": 2}, "private": True}, {"id": 7, "tag_name": "draft-tag", "draft": True}, SPEC
-    )
+    h.check_repository({"id": 1, "owner": {"id": 2}, "private": True}, SPEC)
+    h.check_draft({"id": 7, "tag_name": "draft-tag", "draft": True}, SPEC)
     h.check_run(RUN, COMMIT, WORKFLOW, SPEC)
     assert h.package_job([{"id": 5, "name": "package", "conclusion": "success"}]) == 5
     wanted = h.receipts(LOG, 99)
@@ -87,7 +87,8 @@ def test_public_moved_or_published_storage_is_refused():
         (repo, {**release, "tag_name": "x"}),
     ):
         with pytest.raises(h.Refused):
-            h.check_storage(bad_repo, bad_release, SPEC)
+            h.check_repository(bad_repo, SPEC)
+            h.check_draft(bad_release, SPEC)
 
 
 def test_replaced_asset_changed_bytes_and_foreign_receipts_are_refused():
@@ -138,11 +139,74 @@ def test_extract_returns_the_one_app_and_refuses_escapes(tmp_path):
 
 
 def test_unapproved_app_and_the_live_public_repository_are_refused(tmp_path):
-    with pytest.raises(h.Refused, match="no approved private draft release"):
+    with pytest.raises(h.Refused, match="no approved package storage"):
         h.readback({}, "golf", 99, COMMIT, WORKFLOW, tmp_path / "out")
     config = {"apps": {"golf": {"handoff": SPEC}}}
     with pytest.raises(h.Refused, match="40-character"):
         h.readback(config, "golf", 99, "abc", WORKFLOW, tmp_path / "out")
     with pytest.raises(h.Refused):
         h.readback(config, "golf", 99, COMMIT, WORKFLOW, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+ARTIFACT_SPEC = {k: SPEC[k] for k in h.KEYS} | {"storage": "artifact"}
+
+
+def zipped(**files):
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w") as stream:
+        for name, data in {
+            "App.tar.gz": PACKAGE,
+            "manifest.json": json.dumps(MANIFEST),
+            "build_number.txt": "7",
+            **files,
+        }.items():
+            stream.writestr(name, data)
+    return held.getvalue()
+
+
+def artifact(data, **change):
+    origin = {"id": 99, "head_sha": COMMIT, "repository_id": 1, "head_repository_id": 1}
+    base = {"id": 4, "name": f"unsigned-{COMMIT}-99", "expired": False, "workflow_run": origin}
+    return base | {"digest": "sha256:" + hashlib.sha256(data).hexdigest()} | change
+
+
+def test_a_read_only_artifact_is_accepted_when_digest_record_and_bytes_agree(tmp_path):
+    assert h.approved({"apps": {"a": {"handoff": ARTIFACT_SPEC}}}, "a") == ARTIFACT_SPEC
+    data = zipped()
+    held = h.run_artifact({"artifacts": [artifact(data)]}, RUN, ARTIFACT_SPEC)
+    record = h.recorded(f"2026-12-30T00:00:00.0Z RECORD {json.dumps(MANIFEST)}\n")
+    package = h.unpack_artifact(data, held, record, RUN, ARTIFACT_SPEC, tmp_path / "out")
+    assert package.read_bytes() == PACKAGE
+
+
+def test_foreign_expired_or_duplicate_artifacts_are_refused():
+    data = zipped()
+    other = {"id": 98, "head_sha": COMMIT, "repository_id": 1, "head_repository_id": 1}
+    for held in (
+        [],
+        [artifact(data, expired=True)],
+        [artifact(data)] * 2,
+        [artifact(data, workflow_run=other)],
+        [artifact(data, digest=None)],
+    ):
+        with pytest.raises(h.Refused):
+            h.run_artifact({"artifacts": held}, RUN, ARTIFACT_SPEC)
+    for log in ("", f"RECORD {json.dumps(MANIFEST)}\n" * 2):
+        with pytest.raises(h.Refused, match="RECORD lines"):
+            h.recorded(log)
+
+
+def test_changed_zip_contents_are_refused_before_anything_is_written(tmp_path):
+    good = zipped()
+    with pytest.raises(h.Refused, match="GitHub's digest"):
+        h.unpack_artifact(good + b"x", artifact(good), MANIFEST, RUN, ARTIFACT_SPEC, tmp_path / "out")
+    for files, message in (
+        ({"App.tar.gz": b"other"}, "does not match its receipt"),
+        ({"manifest.json": "{}"}, "differs from the one the job printed"),
+        ({"extra": "x"}, "unexpected files"),
+    ):
+        data = zipped(**files)
+        with pytest.raises(h.Refused, match=message):
+            h.unpack_artifact(data, artifact(data), MANIFEST, RUN, ARTIFACT_SPEC, tmp_path / "out")
     assert not (tmp_path / "out").exists()

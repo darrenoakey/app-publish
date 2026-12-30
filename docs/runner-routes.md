@@ -72,10 +72,16 @@ private_draft_ready = true                      # read-only verified private dra
 
 ## Workflow shape
 
-`templates/workflows/iphone-build-test-package.yml` keeps build/test artifact-free,
-probes artifact capacity before the release archive, keeps the unsigned product for one
-day, and leaves signing to the signer route. `lint-workflows` reports each app's drift
-from that shape.
+`templates/workflows/iphone-build-test-package.yml` is the default. Every job is
+read-only: build/test stores nothing, and `package` tests artifact storage before the
+release archive, then keeps the unsigned product for one day. Signing stays on the signer
+route. `lint-workflows` reports each app's drift from that shape.
+
+Private repositories of one account share one artifact allowance. It is charged as
+storage over time, so a deleted file still counts for the rest of the month; the allowance
+resets at 00:00 UTC on the 1st. `probe` treats storage as full until a private
+`[evidence]` repository stores a file later than the failure. Large files kept for the
+default 90 days are what fill it, so always set `retention-days: 1`.
 
 `templates/workflows/iphone-build-test-private-handoff.yml` with the three scripts in
 `templates/release/` is the quota-independent variant. It uses no Actions artifacts.
@@ -108,6 +114,10 @@ draft_id = 3
 draft_tag = "unsigned-builds"
 bundle_id = "com.example.app"
 ```
+
+For the default artifact route, set `storage = "artifact"` and leave out both `draft_`
+lines. The artifact is accepted only when it was made by that run in that repository, its
+bytes match GitHub's digest, and its manifest is the one the job printed.
 
 It refuses unless the run is a successful first attempt of that workflow and commit, the
 run's own log names the exact assets still on the draft release, the downloaded bytes

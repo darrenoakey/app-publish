@@ -91,13 +91,19 @@ def test_hosted_blockers_newest_evidence_wins():
         event("2026-11-26T03:55:30Z", ["macos-26"], "failure", False, ["billing"], BILLING),
     ]
     blockers, artifact = p.hosted_blockers(events, "xcode-27")
-    assert blockers == [] and artifact.endswith("Unable to upload")
+    assert blockers == [] and "Unable to upload" in artifact
     blockers, _ = p.hosted_blockers(events[1:], "macos-26")
     assert len(blockers) == 1 and "billing" in blockers[0]
     blockers, _ = p.hosted_blockers(events[1:], "xcode-27")
     assert any("capacity" in b for b in blockers) and any("billing" in b for b in blockers)
-    cleared = [event("2026-12-30T00:00:00Z", ["xcode-27"], "success", True, [])] + events
-    assert p.hosted_blockers(cleared, "xcode-27") == ([], "")
+    # A later successful job that stored nothing clears capacity and billing, never artifact storage.
+    ran = [event("2026-12-30T00:00:00Z", ["xcode-27"], "success", True, [])] + events
+    blockers, artifact = p.hosted_blockers(ran, "xcode-27")
+    assert blockers == [] and "Unable to upload" in artifact and "resets" in artifact
+    stored = [p.stored_event("o/r", {"created_at": "2027-01-01T00:10:00Z", "workflow_run": {"id": 5}})] + events
+    assert p.hosted_blockers(stored, "xcode-27") == ([], "")
+    older = [p.stored_event("o/r", {"created_at": "2026-12-01T00:10:00Z"})] + events
+    assert p.hosted_blockers(older, "xcode-27")[1]
 
 
 def test_now_is_utc_iso():

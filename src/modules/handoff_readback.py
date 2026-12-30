@@ -1,7 +1,11 @@
 """Signer-side readback of an unsigned package a hosted run stored on a private draft release.
 
-Read-only. The signer accepts a package only when every link holds:
-  * the app has an approved private draft release in local/config.toml;
+Read-only. Storage is either the app's approved private draft release, or an ordinary
+one-day Actions artifact (``storage = "artifact"``), which needs no repository write scope
+and is accepted only when GitHub's digest, the job's printed RECORD and the bytes agree.
+
+The signer accepts a package only when every link holds:
+  * the app has approved storage in local/config.toml;
   * the run is a successful first attempt, dispatched by hand, for the exact commit and
     workflow, in the approved repository;
   * the run's own ``package`` job log printed a HANDOFF receipt (id, size, sha256) for
@@ -13,13 +17,17 @@ Read-only. The signer accepts a package only when every link holds:
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import subprocess
 import tarfile
+import zipfile
 from pathlib import Path
 
-KEYS = ("repository", "repository_id", "owner_id", "draft_id", "draft_tag", "bundle_id")
+KEYS = ("repository", "repository_id", "owner_id", "bundle_id")
+DRAFT_KEYS = ("draft_id", "draft_tag")
+_RECORD = re.compile(r"(?:^|Z )RECORD (\{.*\})\s*$", re.M)
 _RECEIPT = re.compile(r"(?:^|Z )HANDOFF (\{.*\})\s*$", re.M)
 
 
@@ -29,17 +37,21 @@ class Refused(ValueError):
 
 def approved(config: dict, app: str) -> dict:
     spec = config.get("apps", {}).get(app, {}).get("handoff", {})
-    missing = [key for key in KEYS if not spec.get(key)]
+    needed = KEYS if spec.get("storage") == "artifact" else KEYS + DRAFT_KEYS
+    missing = [key for key in needed if not spec.get(key)]
     if missing:
-        raise Refused(f"{app} has no approved private draft release: [apps.{app}.handoff] lacks {missing}")
+        raise Refused(f"{app} has no approved package storage: [apps.{app}.handoff] lacks {missing}")
     return spec
 
 
-def check_storage(repo: dict, release: dict, spec: dict) -> None:
+def check_repository(repo: dict, spec: dict) -> None:
     if (repo.get("id"), repo.get("owner", {}).get("id")) != (spec["repository_id"], spec["owner_id"]):
         raise Refused("repository identity is not the approved one")
     if repo.get("private") is not True:
         raise Refused("repository is not private")
+
+
+def check_draft(release: dict, spec: dict) -> None:
     held = (release.get("id"), release.get("tag_name"), release.get("draft"))
     if held != (spec["draft_id"], spec["draft_tag"], True):
         raise Refused("release is not the approved private draft")
@@ -117,6 +129,48 @@ def check_manifest(manifest: dict, run: dict, wanted: dict, spec: dict) -> str:
     return package["name"]
 
 
+def recorded(log: str) -> dict:
+    """The one manifest the package job printed, which ties the stored file to that job."""
+    found = _RECORD.findall(log)
+    if len(found) != 1:
+        raise Refused(f"the package job log has {len(found)} RECORD lines, not one")
+    return json.loads(found[0])
+
+
+def run_artifact(listing: dict, run: dict, spec: dict) -> dict:
+    """The run's single package artifact, still held and made by this run in this repository."""
+    name = f"unsigned-{run['head_sha']}-{run['id']}"
+    found = [a for a in listing["artifacts"] if a["name"] == name and not a["expired"]]
+    if len(found) != 1:
+        raise Refused(f"run {run['id']} holds {len(found)} live artifacts named {name}")
+    origin = found[0]["workflow_run"]
+    wanted = (run["id"], run["head_sha"], spec["repository_id"], spec["repository_id"])
+    if (origin["id"], origin["head_sha"], origin["repository_id"], origin["head_repository_id"]) != wanted:
+        raise Refused("artifact was not made by this run in the approved repository")
+    if not str(found[0].get("digest", "")).startswith("sha256:"):
+        raise Refused("artifact has no sha256 digest")
+    return found[0]
+
+
+def unpack_artifact(data: bytes, artifact: dict, record: dict, run: dict, spec: dict, out: Path) -> Path:
+    """Check the downloaded zip against GitHub's digest and the job's own record; returns the package path."""
+    if "sha256:" + hashlib.sha256(data).hexdigest() != artifact["digest"]:
+        raise Refused("downloaded artifact does not match GitHub's digest")
+    package = record["package"]
+    wanted = {package["name"]: {"size": package["size"], "digest": "sha256:" + package["sha256"]}}
+    name = check_manifest(record, run, wanted, spec)
+    with zipfile.ZipFile(io.BytesIO(data)) as stream:
+        if sorted(stream.namelist()) != sorted([name, "manifest.json", "build_number.txt"]) or Path(name).name != name:
+            raise Refused(f"artifact holds unexpected files {stream.namelist()}")
+        if json.loads(stream.read("manifest.json")) != record:
+            raise Refused("stored manifest differs from the one the job printed")
+        payload = stream.read(name)
+    check_bytes(name, payload, wanted[name])
+    out.mkdir(parents=True)
+    (out / name).write_bytes(payload)
+    return out / name
+
+
 def extract(package: Path, out: Path) -> Path:
     """The package's single app, unpacked by tarfile's link- and escape-refusing filter."""
     try:
@@ -145,12 +199,19 @@ def readback(config: dict, app: str, run_id: int, commit: str, workflow: str, ou
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused("commit must be a full 40-character sha")
     base = f"repos/{spec['repository']}"
-    release = f"{base}/releases/{spec['draft_id']}"
-    check_storage(json.loads(_gh(base)), json.loads(_gh(release)), spec)
+    release = f"{base}/releases/{spec.get('draft_id')}"
+    check_repository(json.loads(_gh(base)), spec)
+    if spec.get("storage") != "artifact":
+        check_draft(json.loads(_gh(release)), spec)
     run = json.loads(_gh(f"{base}/actions/runs/{run_id}"))
     check_run(run, commit, workflow, spec)
     job = package_job(json.loads(_gh(f"{base}/actions/runs/{run_id}/attempts/1/jobs?per_page=100"))["jobs"])
-    wanted = receipts(_gh(f"{base}/actions/jobs/{job}/logs").decode(errors="replace"), run_id)
+    log = _gh(f"{base}/actions/jobs/{job}/logs").decode(errors="replace")
+    if spec.get("storage") == "artifact":
+        artifact = run_artifact(json.loads(_gh(f"{base}/actions/runs/{run_id}/artifacts?per_page=100")), run, spec)
+        data = _gh(f"{base}/actions/artifacts/{artifact['id']}/zip")
+        return extract(unpack_artifact(data, artifact, recorded(log), run, spec, out), out)
+    wanted = receipts(log, run_id)
     check_assets(wanted, json.loads(_gh(f"{release}/assets?per_page=100")))
     out.mkdir(parents=True)
     for name, receipt in wanted.items():
